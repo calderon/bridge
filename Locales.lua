@@ -116,7 +116,7 @@ local L = {
 	SHARE_BATTLEGROUND = "Battleground",
 	SHARE_GUILD = "Guild",
 	DEFAULT_ROUTE = "My route",
-	CURRENT_ROUTE = "Temporary route",
+	TEMPORARY_ROUTE = "Temporary route",
 	BUTTON_TIP_ROUTE = "Route: %s",
 	MENU_COMPASS = "Show compass",
 	MENU_ARRIVAL = "Arrival notice",
@@ -331,7 +331,7 @@ if locale == "esES" or locale == "esMX" then
 	L.SHARE_BATTLEGROUND = "Campo de batalla"
 	L.SHARE_GUILD = "Hermandad"
 	L.DEFAULT_ROUTE = "Mi ruta"
-	L.CURRENT_ROUTE = "Ruta temporal"
+	L.TEMPORARY_ROUTE = "Ruta temporal"
 	L.BUTTON_TIP_ROUTE = "Ruta: %s"
 	L.MENU_COMPASS = "Mostrar brújula"
 	L.MENU_ARRIVAL = "Aviso al llegar"
