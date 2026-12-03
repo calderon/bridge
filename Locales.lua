@@ -49,13 +49,6 @@ local L = {
 	MENU_MANAGE = "Manage routes…",
 	MANAGER_TITLE = "Manage routes",
 	MANAGER_ROUTES = "Routes",
-	ROUTE_LOAD = "Load into the Temporary route",
-	ROUTE_LOADED_TIP = "Last loaded route (click to load it again)",
-	ROUTE_LOADED = "Route loaded into the Temporary route: %s",
-	LOAD_CONFIRM = "Load “%s” into the Temporary route?",
-	LOAD_REPLACE = "Its %d stops will be replaced (your corpse stays).",
-	LOAD_REPLACE_ONE = "Its stop will be replaced (your corpse stays).",
-	LOAD_YES = "Load",
 	ROUTE_NEW = "New route",
 	ROUTE_NEW_NAME = "Route %d",
 	ROUTE_NAME_HINT = "Route name (Enter: OK · Tab: next · Esc: cancel)",
@@ -125,7 +118,6 @@ local L = {
 	DEFAULT_ROUTE = "My route",
 	CURRENT_ROUTE = "Temporary route",
 	BUTTON_TIP_ROUTE = "Route: %s",
-	ROUTE_MODIFIED = "%s (modified)",
 	MENU_COMPASS = "Show compass",
 	MENU_ARRIVAL = "Arrival notice",
 	WAY_RESET_USAGE = "Usage: /way reset all | /way reset <zone> | /way reset not <zone>",
@@ -205,13 +197,14 @@ local L = {
 	HELP_IMPORT = "import stops by pasting a list of /way lines",
 	HELP_NAME = "<name>",
 	HELP_ROUTE_LIST = "list your routes",
-	HELP_ROUTE_LOAD = "load a saved route into the Temporary route",
+	HELP_ROUTE_SELECT = "choose a route on the map (also the Temporary route)",
 	HELP_ROUTE_NEW = "create an empty route",
 	HELP_ROUTE_RESTART = "restart the route chosen on the map",
 	ROUTE_LIST_HEADER = "Your routes:",
 	ROUTE_TAG_SHARED = "shared",
-	ROUTE_TAG_LOADED = "loaded",
-	ROUTE_USAGE = "Usage: /bridge route list | load <name> | new <name> | restart",
+	ROUTE_TAG_CHOSEN = "on the map",
+	ROUTE_CHOSEN = "Route on the map: %s",
+	ROUTE_USAGE = "Usage: /bridge route list | select <name> | new <name> | restart",
 	ROUTE_NOT_FOUND = "No saved route called “%s”. Type /bridge route list to see them.",
 	ROUTE_AMBIGUOUS = "Several routes match “%s”: write more of the name.",
 	HELP_CLEAR = "empty the Temporary route (and the AzerothGPS route, if installed); your corpse stays",
@@ -228,7 +221,7 @@ local L = {
 local W = {
 	clear = "clear", markers = "markers", size = "size", button = "button", reset = "reset",
 	version = "version", copy = "copy", manage = "manage", import = "import",
-	route = "route", list = "list", load = "load", new = "new", restart = "restart",
+	route = "route", list = "list", select = "select", load = "load", new = "new", restart = "restart",
 }
 
 local locale = GetLocale()
@@ -272,13 +265,6 @@ if locale == "esES" or locale == "esMX" then
 	L.MENU_MANAGE = "Gestionar rutas…"
 	L.MANAGER_TITLE = "Gestionar rutas"
 	L.MANAGER_ROUTES = "Rutas"
-	L.ROUTE_LOAD = "Cargar en la Ruta temporal"
-	L.ROUTE_LOADED_TIP = "Última ruta cargada (clic para volver a cargarla)"
-	L.ROUTE_LOADED = "Ruta cargada en la Ruta temporal: %s"
-	L.LOAD_CONFIRM = "¿Cargar «%s» en la Ruta temporal?"
-	L.LOAD_REPLACE = "Se sustituirán las %d paradas que tiene ahora (tu cadáver se conserva)."
-	L.LOAD_REPLACE_ONE = "Se sustituirá la parada que tiene ahora (tu cadáver se conserva)."
-	L.LOAD_YES = "Cargar"
 	L.ROUTE_NEW = "Nueva ruta"
 	L.ROUTE_NEW_NAME = "Ruta %d"
 	L.ROUTE_NAME_HINT = "Nombre de la ruta (Intro: aceptar · Tab: siguiente · Esc: cancelar)"
@@ -347,7 +333,6 @@ if locale == "esES" or locale == "esMX" then
 	L.DEFAULT_ROUTE = "Mi ruta"
 	L.CURRENT_ROUTE = "Ruta temporal"
 	L.BUTTON_TIP_ROUTE = "Ruta: %s"
-	L.ROUTE_MODIFIED = "%s (modificada)"
 	L.MENU_COMPASS = "Mostrar brújula"
 	L.MENU_ARRIVAL = "Aviso al llegar"
 	L.WAY_RESET_USAGE = "Uso: /way reset all | /way reset <zona> | /way reset not <zona>"
@@ -423,13 +408,14 @@ if locale == "esES" or locale == "esMX" then
 	L.HELP_IMPORT = "importar paradas pegando una lista de líneas /way"
 	L.HELP_NAME = "<nombre>"
 	L.HELP_ROUTE_LIST = "ver tus rutas"
-	L.HELP_ROUTE_LOAD = "cargar una ruta guardada en la Ruta temporal"
+	L.HELP_ROUTE_SELECT = "elegir una ruta en el mapa (también la Ruta temporal)"
 	L.HELP_ROUTE_NEW = "crear una ruta vacía"
 	L.HELP_ROUTE_RESTART = "reiniciar la ruta elegida en el mapa"
 	L.ROUTE_LIST_HEADER = "Tus rutas:"
 	L.ROUTE_TAG_SHARED = "compartida"
-	L.ROUTE_TAG_LOADED = "cargada"
-	L.ROUTE_USAGE = "Uso: /bridge route list | load <nombre> | new <nombre> | restart"
+	L.ROUTE_TAG_CHOSEN = "en el mapa"
+	L.ROUTE_CHOSEN = "Ruta en el mapa: %s"
+	L.ROUTE_USAGE = "Uso: /bridge route list | select <nombre> | new <nombre> | restart"
 	L.ROUTE_NOT_FOUND = "No hay ninguna ruta guardada llamada «%s». Escribe /bridge route list para verlas."
 	L.ROUTE_AMBIGUOUS = "Varias rutas coinciden con «%s»: escribe más del nombre."
 	L.HELP_CLEAR = "vaciar la Ruta temporal (y la ruta de AzerothGPS, si lo tienes); tu cadáver se queda"
