@@ -3300,13 +3300,13 @@ local button
 local function UpdateButton()
 	if not button then return end
 	if routeMode then
-		-- Modo ruta: texto verde, botón iluminado y un brillo verde que late
-		button:SetText("|cff33ff33Bridge|r")
+		-- Modo ruta: icono verdoso, botón iluminado y un brillo verde que late
+		button.Icon:SetVertexColor(0.6, 1, 0.6) -- el icono, algo verde
 		button:LockHighlight()
 		button.Glow:Show()
 		button.GlowAnim:Play()
 	else
-		button:SetText("Bridge")
+		button.Icon:SetVertexColor(1, 1, 1)
 		button:UnlockHighlight()
 		button.GlowAnim:Stop()
 		button.Glow:Hide()
@@ -3394,13 +3394,23 @@ local function CreateMapButton()
 	-- Barra abajo a la izquierda del mapa: botón Bridge (opciones) y, a su lado, el
 	-- selector de ruta. Se mueve entera con Mayús+arrastrar.
 	local bar = CreateFrame("Frame", "BridgeMapBar", WorldMapFrame)
-	bar:SetSize(76 + 4 + 170, 22)
+	bar:SetSize(24 + 4 + 170, 24)
 	bar:SetFrameLevel(parent:GetFrameLevel() + 500)
 	bar:SetMovable(true)
 	bar:SetClampedToScreen(true)
 
-	button = CreateFrame("Button", "BridgeMapButton", bar, "UIPanelButtonTemplate")
-	button:SetSize(76, 22)
+	-- El botón es el propio icono de Bridge: se ilumina con el ratón y se hunde al pulsarlo
+	local ICON = "Interface\\AddOns\\Bridge\\Media\\icon"
+	button = CreateFrame("Button", "BridgeMapButton", bar)
+	button:SetSize(24, 24)
+	button:SetNormalTexture(ICON)
+	button:SetPushedTexture(ICON)
+	button:GetPushedTexture():ClearAllPoints()
+	button:GetPushedTexture():SetPoint("TOPLEFT", 1, -1)
+	button:GetPushedTexture():SetPoint("BOTTOMRIGHT", 1, -1)
+	button:SetHighlightTexture(ICON, "ADD")
+	button:GetHighlightTexture():SetAlpha(0.35)
+	button.Icon = button:GetNormalTexture()
 	button:SetPoint("LEFT", bar, "LEFT", 0, 0)
 	button:RegisterForDrag("LeftButton")
 	button:RegisterForClicks("LeftButtonUp")
@@ -3408,10 +3418,9 @@ local function CreateMapButton()
 	local selector = CreateRouteSelector(bar)
 	selector:SetPoint("LEFT", button, "RIGHT", 4, 0)
 
-	-- Brillo verde para el modo ruta
+	-- Brillo verde para el modo ruta: una copia verde del icono que late encima
 	local glow = button:CreateTexture(nil, "OVERLAY")
-	glow:SetTexture("Interface\\Buttons\\UI-Panel-Button-Highlight")
-	glow:SetTexCoord(0, 0.625, 0, 0.6875)
+	glow:SetTexture(ICON)
 	glow:SetBlendMode("ADD")
 	glow:SetVertexColor(0.2, 1, 0.2)
 	glow:SetAllPoints()
