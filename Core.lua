@@ -624,9 +624,11 @@ local function CommitStop(zMap, zx, zy, zoneName, name, exclusive, opts)
 		}
 		table.insert(StopsOf(opts.route), stop)
 		if not opts.silent then
+			-- Dice a qué ruta ha ido, salvo si es la Ruta actual y es la que se sigue
+			local target = opts.route or ActiveRoute()
 			local what = exclusive and L.DIRECT_ROUTE
-				or (not active and L.STOP_ADDED_TO:format(opts.route.name or "?"))
-				or L.STOP_ADDED
+				or ((target.quick and active) and L.STOP_ADDED)
+				or L.STOP_ADDED_TO:format(target.name or "?")
 			Print(string.format("%s: |cffffd100%s|r (%s %.1f, %.1f)", what, name, zoneName, zx * 100, zy * 100))
 		end
 		RefreshPins()
@@ -2107,15 +2109,6 @@ local function StopUnderCursor(map, cx, cy)
 	end
 end
 
--- A dónde va una parada que pones tú (Alt+clic, Importar): a la ruta elegida en Gestionar
--- rutas si la ventana está abierta; si no, a la Ruta actual. "Ir solo ahí" vacía la ruta,
--- así que va siempre a la Ruta actual (nunca vacía una ruta guardada).
-local function TargetRoute(exclusive)
-	if exclusive or not (managerFrame and managerFrame:IsShown() and managerFrame.Route) then return nil end
-	local route = managerFrame:Route()
-	if route and not route.quick then return route end
-end
-
 local function CanvasClick(canvas, button)
 	if button ~= "LeftButton" or IsControlKeyDown() or not WantsStop() then
 		return false -- Ctrl+clic se deja para el pin de Blizzard
@@ -2127,7 +2120,7 @@ local function CanvasClick(canvas, button)
 		return true
 	end
 	local exclusive = IsShiftKeyDown()
-	AddStop(canvas:GetMapID(), x, y, nil, exclusive, true, { route = TargetRoute(exclusive) })
+	AddStop(canvas:GetMapID(), x, y, nil, exclusive, true)
 	return true -- consumimos el clic para que el mapa no cambie de zona
 end
 
@@ -2212,7 +2205,7 @@ local function PinMouseUp(frame, button)
 		Print(L.DEBUG_ICON_CLICK:format(tostring(name), x * 100, y * 100))
 	end
 	local exclusive = IsShiftKeyDown()
-	AddStop(map:GetMapID(), x, y, name, exclusive, true, { route = TargetRoute(exclusive) })
+	AddStop(map:GetMapID(), x, y, name, exclusive, true)
 end
 
 local hookedFrames = setmetatable({}, { __mode = "k" })
@@ -4530,7 +4523,7 @@ do
 		elseif cmd == "manage" then
 			ToggleManager()
 		elseif cmd == "import" then
-			ShowImport(TargetRoute(false))
+			ShowImport(nil) -- a la ruta elegida en el mapa
 		elseif cmd == "version" then
 			Print(L.VERSION:format(VERSION))
 		elseif cmd == "size" then
