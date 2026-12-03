@@ -99,9 +99,10 @@ local function NewRoute(name)
 	return route
 end
 
--- La Ruta actual: siempre existe, es la primera de la lista y de cada personaje. Es la que
--- siguen la brújula, el mapa, el minimapa y AzerothGPS. No se puede borrar ni renombrar.
--- (En los datos se marca con route.quick: antes se llamaba "Ruta rápida".)
+-- La Ruta temporal (en el código, "Ruta actual"; 3.0): siempre existe, es la primera de la
+-- lista y de cada personaje. La usan "Establecer ruta" de Questie, Alt+Mayús+clic y
+-- RouteTo, que la vacían, ponen ahí el destino y la eligen en el mapa. No se puede borrar
+-- ni renombrar. (En los datos se marca con route.quick: antes se llamaba "Ruta rápida".)
 local function CurrentRoute()
 	for _, route in ipairs(DB.routes) do
 		if route.quick then return route end
