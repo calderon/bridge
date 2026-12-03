@@ -1,5 +1,22 @@
 # Changelog
 
+## [3.0.0](https://github.com/calderon/bridge/compare/v2.0.0...v3.0.0) (2026-12-03)
+
+
+### ⚠ BREAKING CHANGES
+
+* BridgeAPI version 3 adds SelectRoute(id) and GetSelectedRoute(), and routes gain the selected and temporary fields. LoadRoute(id) now chooses the route on the map and GetLoadedRoute() returns the chosen saved route (modified is always false); both are deprecated.
+
+### Features
+
+* add new stops to the route chosen on the world map ([0ff1dd8](https://github.com/calderon/bridge/commit/0ff1dd89e73fefbd2fc4221de4104cb2b2845730)), closes [#129](https://github.com/calderon/bridge/issues/129)
+* choose routes on the map instead of loading them ([ef14adf](https://github.com/calderon/bridge/commit/ef14adfa2566cb85adf597509d5b8aa5c9ae7311)), closes [#131](https://github.com/calderon/bridge/issues/131)
+* choose the route on the world map ([56c2a98](https://github.com/calderon/bridge/commit/56c2a984efbc63760f971703105bde36e17840b4)), closes [#126](https://github.com/calderon/bridge/issues/126)
+* follow the route chosen on the world map ([f7613d8](https://github.com/calderon/bridge/commit/f7613d89d977f4dc019058a2f5afd6f61dae66c0)), closes [#127](https://github.com/calderon/bridge/issues/127)
+* keep your progress on shared routes per character ([49e0492](https://github.com/calderon/bridge/commit/49e0492c6817dc65374cfa572d2c3abc08ddad9c)), closes [#128](https://github.com/calderon/bridge/issues/128)
+* rename the Current route to Temporary route ([b08c46c](https://github.com/calderon/bridge/commit/b08c46cd9856882cdfccbeb678ccc4a5c14c407e)), closes [#130](https://github.com/calderon/bridge/issues/130)
+* use the Bridge icon as the map button ([edd9334](https://github.com/calderon/bridge/commit/edd9334a3bb4e73dad14f0d83cbf72df1e4b5c05)), closes [#140](https://github.com/calderon/bridge/issues/140)
+
 ## [2.0.0](https://github.com/calderon/bridge/compare/v1.2.0...v2.0.0) (2026-11-25)
 
 
