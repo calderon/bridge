@@ -88,6 +88,7 @@ local function SetRouteShared(route, shared)
 	end
 	table.insert(to, route)
 	if DB.loadedRoute == oldId then DB.loadedRoute = route.id end
+	if DB.chosenRoute == oldId then DB.chosenRoute = route.id end
 	return true
 end
 
@@ -138,6 +139,24 @@ local function LoadedRoute()
 			if route.id == DB.loadedRoute then return route end
 		end
 	end
+end
+
+-- La ruta elegida en el selector del mapa (de cada personaje, DB.chosenRoute = su id). Si
+-- no hay ninguna elegida, o ya no existe (borrada, o compartida y borrada por otro
+-- personaje), la Ruta actual.
+local function ChosenRoute()
+	if DB.chosenRoute then
+		for _, route in ipairs(AllRoutes()) do
+			if route.id == DB.chosenRoute then return route end
+		end
+	end
+	return CurrentRoute() or EnsureCurrentRoute()
+end
+
+-- Elegir una ruta en el selector del mapa (también desde Gestionar rutas)
+local function ChooseRoute(route)
+	DB.chosenRoute = route and route.id or nil
+	if BridgeRouteSelector then BridgeRouteSelector:Refresh() end
 end
 
 -- ¿La Ruta actual sigue siendo igual que la ruta cargada? Mismas paradas, en el mismo
@@ -1057,6 +1076,7 @@ end
 local function DeleteRoute(route)
 	if not route or route.quick then return end
 	if DB.loadedRoute == route.id then DB.loadedRoute = nil end
+	if DB.chosenRoute == route.id then ChooseRoute(nil) end
 	local list = route.shared and SharedDB and SharedDB.routes or DB.routes
 	for i, other in ipairs(list) do
 		if other == route then table.remove(list, i) break end
@@ -2304,6 +2324,12 @@ local function ShowMenu(owner, items, anchor, onTop)
 						desc:CreateTitle(it.text)
 					elseif it.check then
 						desc:CreateCheckbox(it.text, it.checked, it.toggle)
+					elseif it.radio then
+						-- Una opción de varias: al elegirla se cierra el menú
+						desc:CreateRadio(it.text, it.checked, function()
+							it.toggle()
+							return MenuResponse and MenuResponse.Close
+						end)
 					else
 						-- En los submenús, el menú moderno pega el texto al borde: le damos margen
 						local b = desc:CreateButton((desc ~= root and "  " or "") .. it.text, it.func)
@@ -2340,6 +2366,10 @@ local function ShowMenu(owner, items, anchor, onTop)
 					info.notCheckable = false
 					info.isNotRadio = true
 					info.keepShownOnClick = true
+					info.checked = it.checked()
+					info.func = function() it.toggle() end
+				elseif it.radio then
+					info.notCheckable = false
 					info.checked = it.checked()
 					info.func = function() it.toggle() end
 				else
@@ -2924,6 +2954,13 @@ local function CreateManager()
 	end)
 	f.DuplicateRoute:SetPoint("LEFT", f.RenameRoute, "RIGHT", 4, 0)
 
+	-- Elegirla en el selector del mapa (apagado si ya es la elegida). La ruta marcada en
+	-- esta ventana y la del mapa son independientes.
+	f.ChooseOnMap = IconButton(f, "Interface\\Icons\\INV_Misc_Map_01", L.ROUTE_CHOOSE_ON_MAP, function()
+		ChooseRoute(f:Route())
+		f:Refresh()
+	end)
+
 	-- Reiniciar su recorrido (solo si ya se ha llegado a alguna parada)
 	f.RestartRoute = IconButton(f, "Interface\\Buttons\\UI-RefreshButton", L.ROUTE_RESTART, function()
 		RestartRoute(f:Route())
@@ -2954,7 +2991,7 @@ local function CreateManager()
 	f.DeleteRoute:SetPoint("LEFT", f.RestartRoute, "RIGHT", 4, 0)
 
 	-- Los iconos de la ruta, del mismo tamaño que los botones de importar y exportar
-	for _, icon in ipairs({ f.RenameRoute, f.DuplicateRoute, f.RestartRoute, f.ClearRoute, f.DeleteRoute }) do
+	for _, icon in ipairs({ f.RenameRoute, f.DuplicateRoute, f.ChooseOnMap, f.RestartRoute, f.ClearRoute, f.DeleteRoute }) do
 		icon:SetSize(22, 22)
 	end
 
@@ -3173,13 +3210,16 @@ local function CreateManager()
 		local current = route.quick == true
 		self.RenameRoute:SetShown(not nothing and not current)
 		self.DuplicateRoute:SetShown(not nothing)
+		self.ChooseOnMap:SetShown(not nothing)
+		SetButtonEnabled(self.ChooseOnMap, ChosenRoute() ~= route)
+		if BridgeRouteSelector then BridgeRouteSelector:Refresh() end -- por si cambió el nombre
 		self.RestartRoute:SetShown(not nothing and current)
 		SetButtonEnabled(self.RestartRoute, HasReached(route))
 		self.DeleteRoute:SetShown(not nothing and not current)
 		self.ClearRoute:SetShown(not nothing and current)
 		SetButtonEnabled(self.ClearRoute, CurrentStopCount() > 0)
 		local previous
-		for _, icon in ipairs({ self.RenameRoute, self.DuplicateRoute, self.RestartRoute, self.ClearRoute, self.DeleteRoute }) do
+		for _, icon in ipairs({ self.RenameRoute, self.DuplicateRoute, self.ChooseOnMap, self.RestartRoute, self.ClearRoute, self.DeleteRoute }) do
 			if icon:IsShown() then
 				icon:ClearAllPoints()
 				if previous then
@@ -3285,7 +3325,7 @@ local function UpdateButton()
 		button.GlowAnim:Stop()
 		button.Glow:Hide()
 	end
-	button:SetShown(DB.showButton)
+	if button.Bar then button.Bar:SetShown(DB.showButton) end
 end
 
 local function SetRouteMode(on)
@@ -3294,31 +3334,93 @@ local function SetRouteMode(on)
 	Print(on and L.ROUTE_MODE_ON or L.ROUTE_MODE_OFF)
 end
 
--- Busca el botón de filtros de la esquina superior derecha del mapa
-local function FindFilterButton(parent)
-	local best
-	local pr, pt = parent:GetRight(), parent:GetTop()
-	if not (pr and pt) then return end
-	for _, f in ipairs(WorldMapFrame.overlayFrames or {}) do
-		if f ~= button and f.IsShown and f:IsShown() and f.GetRight then
-			local r, t = f:GetRight(), f:GetTop()
-			if r and t and math.abs(pr - r) < 60 and math.abs(pt - t) < 60 then
-				if not best or r > best:GetRight() then best = f end
-			end
-		end
+-- Selector de ruta del mapa: botón con el nombre de la ruta elegida y una flecha. Al
+-- pulsarlo, menú con la Ruta actual y las rutas guardadas (compartidas en azul).
+local function CreateRouteSelector(bar)
+	local sel = CreateFrame("Button", "BridgeRouteSelector", bar, "UIPanelButtonTemplate")
+	sel:SetSize(170, 22)
+	sel:RegisterForDrag("LeftButton")
+	sel:RegisterForClicks("LeftButtonUp")
+	local arrow = sel:CreateTexture(nil, "OVERLAY")
+	arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+	arrow:SetRotation(-math.pi / 2) -- apunta hacia abajo
+	arrow:SetSize(12, 12)
+	arrow:SetPoint("RIGHT", -6, 0)
+	sel:SetText(" ") -- que la plantilla cree su texto antes de colocarlo
+	local text = sel:GetFontString()
+	text:ClearAllPoints()
+	text:SetPoint("LEFT", 8, 0)
+	text:SetPoint("RIGHT", arrow, "LEFT", -2, 0)
+	text:SetJustifyH("LEFT")
+	text:SetWordWrap(false)
+
+	-- Nombre de una ruta para la lista: las compartidas en azul
+	local function Label(route)
+		if route.shared then return "|cff8cccff" .. (route.name or "?") .. "|r" end
+		return route.name or "?"
 	end
-	return best
+
+	function sel:Refresh()
+		self:SetText(Label(ChosenRoute()))
+	end
+
+	sel:HookScript("OnMouseDown", function(self) self.menuWasOpen = MenuIsOpen() end)
+	sel:SetScript("OnClick", function(self)
+		if bar.dragging then bar.dragging = false; return end
+		GameTooltip:Hide()
+		if self.menuWasOpen or MenuIsOpen() then
+			self.menuWasOpen = false
+			CloseMenu()
+			menuClosedAt = 0
+			return
+		end
+		local chosen = ChosenRoute()
+		local items = { { text = L.SELECTOR_TITLE, title = true } }
+		for i, route in ipairs(AllRoutes()) do
+			if i == 2 then table.insert(items, { separator = true }) end
+			table.insert(items, {
+				text = Label(route), radio = true,
+				checked = function() return route == chosen end,
+				toggle = function() ChooseRoute(route) end,
+			})
+		end
+		-- Abajo del mapa: el menú se abre hacia arriba
+		ShowMenu(self, items, function(menu) menu:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 2) end)
+	end)
+	sel:SetScript("OnEnter", function(self)
+		if openMenu and openMenu:IsShown() then return end
+		GameTooltip:SetOwner(self, "ANCHOR_NONE")
+		GameTooltip:ClearAllPoints()
+		GameTooltip:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 2)
+		GameTooltip:SetText(L.SELECTOR_TITLE)
+		GameTooltip:AddLine(ChosenRoute().name or "?", 1, 0.82, 0)
+		GameTooltip:AddLine(L.SELECTOR_TIP_CLICK, 1, 1, 1)
+		GameTooltip:AddLine(L.BUTTON_TIP_DRAG, 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end)
+	sel:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	sel:Refresh()
+	return sel
 end
 
 local function CreateMapButton()
 	local parent = WorldMapFrame.ScrollContainer or WorldMapFrame
-	button = CreateFrame("Button", "BridgeMapButton", WorldMapFrame, "UIPanelButtonTemplate")
+	-- Barra abajo a la izquierda del mapa: botón Bridge (opciones) y, a su lado, el
+	-- selector de ruta. Se mueve entera con Mayús+arrastrar.
+	local bar = CreateFrame("Frame", "BridgeMapBar", WorldMapFrame)
+	bar:SetSize(76 + 4 + 170, 22)
+	bar:SetFrameLevel(parent:GetFrameLevel() + 500)
+	bar:SetMovable(true)
+	bar:SetClampedToScreen(true)
+
+	button = CreateFrame("Button", "BridgeMapButton", bar, "UIPanelButtonTemplate")
 	button:SetSize(76, 22)
-	button:SetFrameLevel(parent:GetFrameLevel() + 500)
-	button:SetMovable(true)
-	button:SetClampedToScreen(true)
+	button:SetPoint("LEFT", bar, "LEFT", 0, 0)
 	button:RegisterForDrag("LeftButton")
 	button:RegisterForClicks("LeftButtonUp")
+	button.Bar = bar
+	local selector = CreateRouteSelector(bar)
+	selector:SetPoint("LEFT", button, "RIGHT", 4, 0)
 
 	-- Brillo verde para el modo ruta
 	local glow = button:CreateTexture(nil, "OVERLAY")
@@ -3336,45 +3438,43 @@ local function CreateMapButton()
 	alpha:SetDuration(0.8)
 	button.Glow, button.GlowAnim = glow, anim
 
+	-- DB.barPos: distancia a la esquina inferior izquierda del mapa (si la moviste)
 	function button:Place()
-		self:ClearAllPoints()
-		if DB.buttonPos then
-			self:SetPoint("TOPLEFT", parent, "TOPLEFT", DB.buttonPos[1], DB.buttonPos[2])
-			return
-		end
-		-- Pegado a la izquierda del botón de filtros; si no lo encuentra, en la esquina
-		local filter = FindFilterButton(parent)
-		if filter then
-			self:SetPoint("RIGHT", filter, "LEFT", -2, 0)
-		else
-			self:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -38, -6)
+		bar:ClearAllPoints()
+		local pos = DB.barPos or { 8, 8 }
+		bar:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", pos[1], pos[2])
+	end
+	local function DragStart()
+		if IsShiftKeyDown() then
+			bar.dragging = true
+			bar:StartMoving()
 		end
 	end
-	button:SetScript("OnDragStart", function(self)
-		if IsShiftKeyDown() then
-			self.dragging = true
-			self:StartMoving()
-		end
-	end)
-	button:SetScript("OnDragStop", function(self)
-		if not self.dragging then return end
-		self:StopMovingOrSizing()
-		if self.SetUserPlaced then self:SetUserPlaced(false) end
-		local s, ps = self:GetEffectiveScale(), parent:GetEffectiveScale()
-		DB.buttonPos = {
-			math.floor((self:GetLeft() * s - parent:GetLeft() * ps) / s + 0.5),
-			math.floor((self:GetTop() * s - parent:GetTop() * ps) / s + 0.5),
+	local function DragStop()
+		if not bar.dragging then return end
+		bar:StopMovingOrSizing()
+		if bar.SetUserPlaced then bar:SetUserPlaced(false) end
+		local s, ps = bar:GetEffectiveScale(), parent:GetEffectiveScale()
+		DB.barPos = {
+			math.floor((bar:GetLeft() * s - parent:GetLeft() * ps) / s + 0.5),
+			math.floor((bar:GetBottom() * s - parent:GetBottom() * ps) / s + 0.5),
 		}
-		self:Place()
-	end)
+		button:Place()
+	end
+	for _, b in ipairs({ button, selector }) do
+		b:SetScript("OnDragStart", DragStart)
+		b:SetScript("OnDragStop", DragStop)
+	end
 	button:Place()
-	-- Al abrir el mapa los botones de Blizzard ya están colocados: recolocamos
-	WorldMapFrame:HookScript("OnShow", function() button:Place() end)
+	WorldMapFrame:HookScript("OnShow", function()
+		button:Place()
+		selector:Refresh()
+	end)
 
 	-- Al pulsar, el juego cierra los menús abiertos antes del clic: lo apuntamos aquí
 	button:HookScript("OnMouseDown", function(self) self.menuWasOpen = MenuIsOpen() end)
 	button:SetScript("OnClick", function(self)
-		if self.dragging then self.dragging = false; return end
+		if bar.dragging then bar.dragging = false; return end
 		GameTooltip:Hide()
 		-- Si el menú estaba abierto, el clic solo lo cierra
 		if self.menuWasOpen or MenuIsOpen() then
@@ -3411,15 +3511,15 @@ local function CreateMapButton()
 				checked = function() return DB.askName ~= false end,
 				toggle = function() DB.askName = not (DB.askName ~= false) end,
 			},
-		})
+		}, function(menu) menu:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 2) end) -- hacia arriba
 	end)
 	button:SetScript("OnEnter", function(self)
 		-- Con el menú abierto no hace falta: ocuparía el mismo sitio
 		if openMenu and openMenu:IsShown() then return end
-		-- Justo debajo del botón, alineado a la derecha (donde se abre el menú)
+		-- Justo encima del botón (donde se abre el menú)
 		GameTooltip:SetOwner(self, "ANCHOR_NONE")
 		GameTooltip:ClearAllPoints()
-		GameTooltip:SetPoint("TOPRIGHT", self, "BOTTOMRIGHT", 0, -2)
+		GameTooltip:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 2)
 		GameTooltip:SetText("Bridge")
 		GameTooltip:AddLine(L.BUTTON_TIP_ROUTE:format(LoadedRouteLabel() or L.CURRENT_ROUTE), 1, 0.82, 0)
 		if routeMode then
@@ -4391,7 +4491,7 @@ do
 			RefreshPins()
 			Print(DB.showPins and L.MARKERS_SHOWN or L.MARKERS_HIDDEN)
 		elseif cmd == "button" and arg == "reset" then
-			DB.buttonPos = nil
+			DB.barPos = nil
 			if button then button:Place() end
 			Print(L.BUTTON_RESET)
 		elseif cmd == "button" then
@@ -4579,6 +4679,7 @@ f:SetScript("OnEvent", function(_, event, name)
 			if DB.showButton == nil then DB.showButton = true end
 			-- Restos de versiones anteriores
 			DB.method, DB.syncAGPS, DB.pinsSmallMaps, DB.lastLog, DB.count, DB.corpseStop = nil, nil, nil, nil, nil, nil
+			DB.buttonPos = nil -- el botón estaba arriba a la derecha (2.x)
 			for _, route in ipairs(DB.routes) do
 				for _, st in ipairs(route.stops) do
 					st.id = st.id or NewStopId()
