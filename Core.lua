@@ -153,10 +153,16 @@ local function ChosenRoute()
 	return CurrentRoute() or EnsureCurrentRoute()
 end
 
--- Elegir una ruta en el selector del mapa (también desde Gestionar rutas)
+-- Elegir una ruta en el selector del mapa (también desde Gestionar rutas). Es la que se
+-- sigue: si cambia, AzerothGPS, el mapa y la brújula pasan a la nueva (AfterRouteChosen,
+-- se define más abajo, junto a RebuildRoute).
+local AfterRouteChosen
 local function ChooseRoute(route)
+	local before = ChosenRoute()
 	DB.chosenRoute = route and route.id or nil
 	if BridgeRouteSelector then BridgeRouteSelector:Refresh() end
+	local now = ChosenRoute()
+	if now ~= before and AfterRouteChosen then AfterRouteChosen(now) end
 end
 
 -- ¿La Ruta actual sigue siendo igual que la ruta cargada? Mismas paradas, en el mismo
@@ -188,9 +194,17 @@ local function LoadedRouteLabel()
 	return loaded.name
 end
 
--- La ruta que se recorre: siempre la Ruta actual
+-- Nombre de lo que se sigue: el de la ruta elegida; en la Ruta actual, el de la ruta
+-- cargada en ella (o "Ruta actual")
+local function FollowedRouteLabel()
+	local route = ChosenRoute()
+	if route.quick then return LoadedRouteLabel() or L.CURRENT_ROUTE end
+	return route.name or "?"
+end
+
+-- La ruta que se recorre: la elegida en el selector del mapa
 local function ActiveRoute()
-	return CurrentRoute() or EnsureCurrentRoute()
+	return ChosenRoute()
 end
 
 -- La lista de paradas que se está usando: la de la Ruta actual. Todo el código la
@@ -206,7 +220,7 @@ local function StopsOf(route)
 end
 
 local function IsActiveRoute(route)
-	return not route or route.quick == true
+	return not route or route == ActiveRoute()
 end
 
 -- Recorrido: al llegar a una parada se marca como alcanzada (st.reached) en vez de
@@ -586,6 +600,11 @@ end
 -- opts.route: añadirla a esa ruta en vez de a la activa
 local function CommitStop(zMap, zx, zy, zoneName, name, exclusive, opts)
 	opts = opts or {}
+	if exclusive then
+		-- Nunca se vacía una ruta guardada: se pasa a la Ruta actual
+		opts.route = nil
+		ChooseRoute(CurrentRoute() or EnsureCurrentRoute())
+	end
 	local active = IsActiveRoute(opts.route)
 	-- "Ir solo ahí" (Establecer ruta de Questie, Alt+Mayús+clic, RouteTo): se vacía la Ruta
 	-- actual, nunca una ruta guardada, y tu cadáver se queda
@@ -823,11 +842,19 @@ local function RebuildRoute()
 	C_Timer.After(0.2, function()
 		rebuildPending = false
 		SendToGPS("/agps clear")
+		ResendCorpse() -- tu cadáver primero, sea cual sea la ruta elegida
 		for _, other in ipairs(Stops()) do
 			-- Las ya alcanzadas no: AzerothGPS solo lleva lo que queda del recorrido
-			if other.line and not other.reached then SendToGPS(other.line) end
+			if other.line and not other.reached and not other.corpse then SendToGPS(other.line) end
 		end
 	end)
+end
+
+-- Se ha elegido otra ruta en el mapa: AzerothGPS recibe la nueva, y el mapa la enseña
+AfterRouteChosen = function(route)
+	RebuildRoute()
+	RefreshPins()
+	Fire("ACTIVE_ROUTE_CHANGED", { id = route.id, name = route.name })
 end
 
 local function RemoveStop(index, route)
@@ -843,15 +870,15 @@ local function RemoveStop(index, route)
 	if active then Fire("STOP_REMOVED", public) end
 end
 
--- Vacía una ruta (sin ruta: la actual). En la actual, tu cadáver se queda.
+-- Vacía una ruta (sin ruta: la Ruta actual, aunque no sea la elegida). En la Ruta
+-- actual, tu cadáver se queda.
 local function ClearStops(silent, route)
+	route = route or CurrentRoute() or EnsureCurrentRoute()
 	local active = IsActiveRoute(route)
+	if route.quick then WipeKeepingCorpse(route.stops) else wipe(route.stops) end
 	if active then
 		SendToGPS("/agps clear")
-		WipeKeepingCorpse(StopsOf(route))
 		ResendCorpse()
-	else
-		wipe(StopsOf(route))
 	end
 	RefreshPins()
 	if not silent then Print(L.ROUTE_CLEARED) end
@@ -937,7 +964,8 @@ end
 -- luego cambies en la Ruta actual no toca la ruta guardada.
 local function LoadRoute(route)
 	if not route or route.quick then return end
-	local stops = Stops()
+	local current = CurrentRoute() or EnsureCurrentRoute()
+	local stops = current.stops
 	for i = #stops, 1, -1 do
 		if not stops[i].corpse then table.remove(stops, i) end
 	end
@@ -950,6 +978,7 @@ local function LoadRoute(route)
 		end
 	end
 	DB.loadedRoute = route.id
+	ChooseRoute(current) -- lo cargado es lo que se sigue
 	RebuildRoute() -- AzerothGPS: borra su ruta y recibe esta
 	RefreshPins()
 	Print(L.ROUTE_LOADED:format(route.name or "?"))
@@ -959,7 +988,7 @@ end
 -- Paradas de la Ruta actual, sin contar tu cadáver (para avisar antes de sustituirlas)
 local function CurrentStopCount()
 	local n = 0
-	for _, st in ipairs(Stops()) do
+	for _, st in ipairs((CurrentRoute() or EnsureCurrentRoute()).stops) do
 		if not st.corpse then n = n + 1 end
 	end
 	return n
@@ -3521,7 +3550,7 @@ local function CreateMapButton()
 		GameTooltip:ClearAllPoints()
 		GameTooltip:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 2)
 		GameTooltip:SetText("Bridge")
-		GameTooltip:AddLine(L.BUTTON_TIP_ROUTE:format(LoadedRouteLabel() or L.CURRENT_ROUTE), 1, 0.82, 0)
+		GameTooltip:AddLine(L.BUTTON_TIP_ROUTE:format(FollowedRouteLabel()), 1, 0.82, 0)
 		if routeMode then
 			GameTooltip:AddLine(L.ROUTE_MODE_ON, 0.2, 1, 0.2, true)
 		end
@@ -3715,7 +3744,7 @@ local function UpdateCompass(self, elapsed)
 	self.ETA:SetText(eta and L.ETA:format(FormatETA(eta)) or "")
 	-- Arriba, en gris: la ruta (la última cargada, o "Ruta actual") y la posición; debajo, la parada
 	if index then
-		self.Route:SetText(string.format("%s · %d/%d", LoadedRouteLabel() or L.CURRENT_ROUTE, index, #Stops()))
+		self.Route:SetText(string.format("%s · %d/%d", FollowedRouteLabel(), index, #Stops()))
 	else
 		self.Route:SetText("") -- tu cadáver: no es de ninguna ruta
 	end
