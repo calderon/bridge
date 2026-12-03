@@ -39,11 +39,10 @@ end
 
 local DB
 
--- Rutas (2.0), modelo "reproductor de música": DB.routes (en orden) tiene la Ruta actual
--- (route.quick: la primera, de cada personaje) y las rutas guardadas, que son plantillas.
--- Lo que se recorre es siempre la Ruta actual; cargar una ruta guardada copia sus paradas
--- en ella. DB.loadedRoute = id de la última ruta guardada cargada (solo como referencia).
-local DATA_VERSION = 3 -- versión de los datos guardados, para migrar en el futuro
+-- Rutas (3.0): DB.routes (en orden) tiene la Ruta temporal (route.quick: la primera, de cada
+-- personaje; en el código, "Ruta actual") y las rutas guardadas privadas. Lo que se recorre
+-- es la ruta elegida en el selector del mapa (DB.chosenRoute), sea cual sea.
+local DATA_VERSION = 4 -- versión de los datos guardados, para migrar en el futuro
 
 -- Rutas compartidas con todos los personajes de la cuenta: se guardan aparte, en datos de
 -- la cuenta (BridgeSharedDB), con id de texto ("s1", "s2"…) para no coincidir con las
@@ -87,7 +86,6 @@ local function SetRouteShared(route, shared)
 		route.id, route.shared = DB.nextRouteId, nil
 	end
 	table.insert(to, route)
-	if DB.loadedRoute == oldId then DB.loadedRoute = route.id end
 	if DB.chosenRoute == oldId then DB.chosenRoute = route.id end
 	return true
 end
@@ -129,19 +127,6 @@ local function CorpseStop()
 	end
 end
 
--- La última ruta guardada que se cargó en la Ruta actual (nil si ninguna o si se borró)
-local function LoadedRoute()
-	if not DB.loadedRoute then return end
-	for _, route in ipairs(DB.routes) do
-		if route.id == DB.loadedRoute then return route end
-	end
-	if SharedDB then
-		for _, route in ipairs(SharedDB.routes) do
-			if route.id == DB.loadedRoute then return route end
-		end
-	end
-end
-
 -- La ruta elegida en el selector del mapa (de cada personaje, DB.chosenRoute = su id). Si
 -- no hay ninguna elegida, o ya no existe (borrada, o compartida y borrada por otro
 -- personaje), la Ruta actual.
@@ -162,13 +147,16 @@ local function ChooseRoute(route)
 	local before = ChosenRoute()
 	DB.chosenRoute = route and route.id or nil
 	if BridgeRouteSelector then BridgeRouteSelector:Refresh() end
+	if BridgeManagerFrame and BridgeManagerFrame:IsShown() and BridgeManagerFrame.Refresh then
+		BridgeManagerFrame:Refresh()
+	end
 	local now = ChosenRoute()
 	if now ~= before and AfterRouteChosen then AfterRouteChosen(now) end
 end
 
--- ¿La Ruta actual sigue siendo igual que la ruta cargada? Mismas paradas, en el mismo
--- orden, con el mismo nombre, descripción y posición. Llegar a una parada no cuenta, y tu
--- cadáver tampoco. Se compara cada vez: si deshaces un cambio, vuelve a coincidir.
+-- ¿Dos listas de paradas son iguales? Mismas paradas, en el mismo orden, con el mismo
+-- nombre, descripción y posición. Llegar a una parada no cuenta, y tu cadáver tampoco.
+-- (Solo para pasar los datos de la 2.x.)
 local function SameStops(a, b)
 	local i, j = 1, 1
 	while true do
@@ -183,24 +171,9 @@ local function SameStops(a, b)
 	end
 end
 
--- Nombre para mostrar de lo que se recorre: "Ruta B", "Ruta B (modificada)" o nil si no se
--- ha cargado ninguna ruta guardada
-local function LoadedRouteLabel()
-	local loaded = LoadedRoute()
-	if not loaded then return end
-	local current = CurrentRoute()
-	if current and not SameStops(current.stops, loaded.stops) then
-		return L.ROUTE_MODIFIED:format(loaded.name or "?")
-	end
-	return loaded.name
-end
-
--- Nombre de lo que se sigue: el de la ruta elegida; en la Ruta actual, el de la ruta
--- cargada en ella (o "Ruta actual")
+-- Nombre de lo que se sigue: el de la ruta elegida
 local function FollowedRouteLabel()
-	local route = ChosenRoute()
-	if route.quick then return LoadedRouteLabel() or L.CURRENT_ROUTE end
-	return route.name or "?"
+	return ChosenRoute().name or "?"
 end
 
 -- La ruta que se recorre: la elegida en el selector del mapa
@@ -268,7 +241,7 @@ local function MigrateData()
 					table.insert(current.stops, copy)
 				end
 			end
-			DB.loadedRoute = old.id
+			DB.loadedRoute = old.id -- (lo usa el paso a la 3.0, aquí abajo)
 		end
 		-- Las rutas guardadas no se recorren: ninguna parada alcanzada
 		for _, route in ipairs(DB.routes) do
@@ -277,6 +250,27 @@ local function MigrateData()
 			end
 		end
 	end
+	-- 3.0: ya no se cargan rutas. Si la Ruta actual seguía igual que la ruta cargada, se
+	-- elige esa ruta en el mapa (con lo que llevabas recorrido) y la Ruta temporal se queda
+	-- vacía; si no, se elige la Ruta temporal con lo que tuviera.
+	if (DB.dataVersion or 0) < 4 and DB.loadedRoute and not DB.chosenRoute then
+		local loaded
+		for _, route in ipairs(AllRoutes()) do
+			if route.id == DB.loadedRoute and not route.quick then loaded = route end
+		end
+		if loaded and SameStops(current.stops, loaded.stops) then
+			local reached = {}
+			for _, st in ipairs(current.stops) do
+				if not st.corpse then table.insert(reached, st.reached) end
+			end
+			for i, st in ipairs(loaded.stops) do st.reached = reached[i] or nil end
+			for i = #current.stops, 1, -1 do
+				if not current.stops[i].corpse then table.remove(current.stops, i) end
+			end
+			DB.chosenRoute = loaded.id
+		end
+	end
+	DB.loadedRoute = nil
 	DB.activeRoute = nil
 	DB.stops = nil
 	DB.keepStops = nil -- opción quitada en la 2.0: las rutas se guardan siempre
@@ -1003,33 +997,7 @@ local function RenameRoute(route, name, desc)
 	return true
 end
 
--- Cargar una ruta guardada en la Ruta actual: sus paradas (copias nuevas) sustituyen a
--- las que hubiera (tu cadáver se conserva) y el recorrido empieza por la primera. Lo que
--- luego cambies en la Ruta actual no toca la ruta guardada.
-local function LoadRoute(route)
-	if not route or route.quick then return end
-	local current = CurrentRoute() or EnsureCurrentRoute()
-	local stops = current.stops
-	for i = #stops, 1, -1 do
-		if not stops[i].corpse then table.remove(stops, i) end
-	end
-	for _, st in ipairs(route.stops) do
-		if not st.corpse then
-			local copy = {}
-			for k, v in pairs(st) do copy[k] = v end
-			copy.id, copy.reached = NewStopId(), nil
-			table.insert(stops, copy)
-		end
-	end
-	DB.loadedRoute = route.id
-	ChooseRoute(current) -- lo cargado es lo que se sigue
-	RebuildRoute() -- AzerothGPS: borra su ruta y recibe esta
-	RefreshPins()
-	Print(L.ROUTE_LOADED:format(route.name or "?"))
-	Fire("ACTIVE_ROUTE_CHANGED", { id = route.id, name = route.name })
-end
-
--- Paradas de la Ruta actual, sin contar tu cadáver (para avisar antes de sustituirlas)
+-- Paradas de la Ruta temporal, sin contar tu cadáver (para avisar antes de vaciarla)
 local function CurrentStopCount()
 	local n = 0
 	for _, st in ipairs((CurrentRoute() or EnsureCurrentRoute()).stops) do
@@ -1148,7 +1116,6 @@ end
 -- Borrar una ruta guardada con sus paradas (la Ruta actual no se borra).
 local function DeleteRoute(route)
 	if not route or route.quick then return end
-	if DB.loadedRoute == route.id then DB.loadedRoute = nil end
 	if DB.chosenRoute == route.id then ChooseRoute(nil) end
 	local list = route.shared and SharedDB and SharedDB.routes or DB.routes
 	for i, other in ipairs(list) do
@@ -1256,12 +1223,10 @@ do
 			Print(L.ROUTE_SHARE_TOO_BIG:format(MAX_STOPS))
 			return
 		end
-		-- La Ruta actual se comparte con el nombre de la ruta cargada, o "Ruta de <personaje>"
+		-- La Ruta temporal se comparte como "Ruta de <personaje>"
 		local name, desc = route.name, route.desc
 		if route.quick then
-			local loaded = LoadedRoute()
-			name = loaded and loaded.name or L.ROUTE_OF:format(UnitName("player") or "?")
-			desc = loaded and loaded.desc
+			name, desc = L.ROUTE_OF:format(UnitName("player") or "?"), nil
 		end
 		-- Los datos: "nombre<tab>descripción" y una línea por parada
 		local lines = { Clean(name) .. "\t" .. Clean(desc) }
@@ -2754,67 +2719,24 @@ local function CreateRouteRow(f, slot)
 	hl:SetAllPoints()
 	hl:SetColorTexture(1, 1, 1, 0.08)
 
-	-- A la izquierda: en la Ruta actual, su icono (la brújula); en las guardadas, el botón ▶
-	-- para cargarlas en la Ruta actual (verde: la última cargada; amarillo con el ratón)
-	row.Dot = CreateFrame("Button", nil, row)
+	-- A la izquierda: la flecha de la brújula en la ruta elegida en el mapa
+	row.Dot = CreateFrame("Frame", nil, row)
 	row.Dot:SetSize(16, 16)
 	row.Dot:SetPoint("LEFT", 2, 0)
-	function row.Dot:Paint(hover)
-		local route = row.route
-		if not route then return end
-		if route.quick then
-			self:SetNormalTexture("Interface\\AddOns\\Bridge\\Media\\arrow")
-			local tex = self:GetNormalTexture()
-			tex:SetDesaturated(false)
-			tex:SetVertexColor(1, 1, 1)
-			tex:SetAlpha(1)
-			return
-		end
-		self:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
-		local tex = self:GetNormalTexture()
-		tex:SetDesaturated(true)
-		if hover then
-			tex:SetVertexColor(1, 0.85, 0.1)
-			tex:SetAlpha(1)
-		elseif DB.loadedRoute == route.id then
-			-- Verde intenso: el icono en su color (sin pasar a gris) teñido de verde
-			tex:SetDesaturated(false)
-			tex:SetVertexColor(0.25, 1, 0.25)
-			tex:SetAlpha(1)
-		else
-			tex:SetVertexColor(1, 1, 1)
-			tex:SetAlpha(0.45)
-		end
+	row.Dot.Icon = row.Dot:CreateTexture(nil, "ARTWORK")
+	row.Dot.Icon:SetAllPoints()
+	row.Dot.Icon:SetTexture("Interface\\AddOns\\Bridge\\Media\\arrow")
+	function row.Dot:Paint()
+		self.Icon:SetShown(row.route ~= nil and row.route == ChosenRoute())
 	end
-	row.Dot:SetScript("OnClick", function(self)
-		GameTooltip:Hide() -- que no tape la confirmación
-		local route = row.route
-		if not route or route.quick then return end
-		local function Load()
-			LoadRoute(route)
-			f.selectedRouteId = ActiveRoute().id -- para ver lo cargado
-			f:Refresh()
-		end
-		-- Si la Ruta actual tiene paradas, se pregunta antes de sustituirlas
-		local n = CurrentStopCount()
-		if n == 0 then Load() return end
-		local text = L.LOAD_CONFIRM:format(route.name or "?") .. "\n" .. (n == 1 and L.LOAD_REPLACE_ONE or L.LOAD_REPLACE:format(n))
-		Confirm(text, L.LOAD_YES, Load, self)
-	end)
 	row.Dot:SetScript("OnEnter", function(self)
-		local route = row.route
-		if not route then return end
-		if route.quick then return end -- el icono de la Ruta actual no lleva tooltip
-		self:Paint(true)
+		if not self.Icon:IsShown() then return end
 		GameTooltip:SetOwner(self, "ANCHOR_NONE")
-		GameTooltip:SetPoint("LEFT", self, "RIGHT", 6, 0) -- pegado al botón, a su altura
-		GameTooltip:SetText(DB.loadedRoute == route.id and L.ROUTE_LOADED_TIP or L.ROUTE_LOAD)
+		GameTooltip:SetPoint("LEFT", self, "RIGHT", 6, 0)
+		GameTooltip:SetText(L.SELECTOR_TITLE)
 		GameTooltip:Show()
 	end)
-	row.Dot:SetScript("OnLeave", function(self)
-		self:Paint(false)
-		GameTooltip:Hide()
-	end)
+	row.Dot:SetScript("OnLeave", GameTooltip_Hide)
 
 	row.Count = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	row.Count:SetPoint("RIGHT", -4, 0)
@@ -3221,7 +3143,7 @@ local function CreateManager()
 			else
 				row.Count:SetText(string.format("(%d)", #res.route.stops))
 			end
-			row.Dot:Paint(row.Dot:IsMouseOver())
+			row.Dot:Paint()
 			row.Selected:SetShown(res.route == selected)
 			row:Show()
 		end
@@ -4272,7 +4194,7 @@ end
 -- API pública: BridgeAPI (ver API.md)
 ---------------------------------------------------------------------------
 
-local API = { version = 2 } -- 2: funciones de rutas
+local API = { version = 3 } -- 2: funciones de rutas; 3: elegir la ruta en el mapa
 BridgeAPI = API
 
 -- Eventos que se pueden escuchar con RegisterCallback
@@ -4377,10 +4299,11 @@ function API.HasAzerothGPS()
 	return HasGPS()
 end
 
--- Rutas (versión 2 de la API). Las funciones de paradas actúan siempre sobre la Ruta
--- actual; estas dan acceso a las rutas guardadas (plantillas que se cargan en ella).
+-- Rutas (versiones 2 y 3 de la API). Las funciones de paradas actúan sobre la ruta elegida
+-- en el mapa; estas dan acceso a las rutas y permiten elegir otra.
 do
-	-- Copia de una ruta guardada para otros addons
+	-- Copia de una ruta para otros addons. selected: es la elegida en el mapa; temporary:
+	-- es la Ruta temporal; loaded (obsoleto, versión 2): igual que selected
 	local function PublicRoute(route)
 		local count = 0
 		for _, st in ipairs(route.stops) do
@@ -4388,7 +4311,8 @@ do
 		end
 		return {
 			id = route.id, name = route.name, description = route.desc, count = count,
-			shared = route.shared and true or false, loaded = DB.loadedRoute == route.id,
+			shared = route.shared and true or false, temporary = route.quick == true,
+			selected = route == ChosenRoute(), loaded = route == ChosenRoute(),
 		}
 	end
 
@@ -4408,21 +4332,38 @@ do
 		return list
 	end
 
-	-- La última ruta guardada cargada en la Ruta actual (nil si ninguna), con
-	-- modified = true si la Ruta actual ya no coincide con ella
+	-- La ruta elegida en el mapa (también la Ruta temporal, con temporary = true)
+	function API.GetSelectedRoute()
+		return DB and PublicRoute(ChosenRoute()) or nil
+	end
+
+	-- Elegir una ruta en el mapa (también la Ruta temporal): pasa a ser la que se sigue
+	function API.SelectRoute(id)
+		if not DB then return false end
+		for _, route in ipairs(AllRoutes()) do
+			if route.id == id then
+				ChooseRoute(route)
+				return true
+			end
+		end
+		return false
+	end
+
+	-- Obsoleto (versión 2): la ruta guardada elegida en el mapa (nil si es la Ruta temporal).
+	-- Ya no se cargan rutas, así que modified es siempre false.
 	function API.GetLoadedRoute()
-		local route = DB and LoadedRoute()
-		if not route then return nil end
+		local route = DB and ChosenRoute()
+		if not route or route.quick then return nil end
 		local public = PublicRoute(route)
-		public.modified = not SameStops(ActiveRoute().stops, route.stops)
+		public.modified = false
 		return public
 	end
 
-	-- Cargar una ruta guardada en la Ruta actual (sustituye sus paradas; tu cadáver se queda)
+	-- Obsoleto (versión 2): ahora elige la ruta guardada en el mapa, como SelectRoute
 	function API.LoadRoute(id)
 		local route = DB and FindSavedRouteById(id)
 		if not route then return false end
-		LoadRoute(route)
+		ChooseRoute(route)
 		return true
 	end
 
@@ -4434,7 +4375,7 @@ do
 		return CreateRoute(name, description).id
 	end
 
-	-- Reiniciar la Ruta actual: ninguna parada alcanzada, se vuelve a la primera
+	-- Reiniciar la ruta elegida: ninguna parada alcanzada, se vuelve a la primera
 	function API.RestartRoute()
 		if DB then RestartRoute(ActiveRoute()) end
 	end
@@ -4499,19 +4440,25 @@ do
 			for _, route in ipairs(AllRoutes()) do
 				local tags = {}
 				if route.shared then table.insert(tags, L.ROUTE_TAG_SHARED) end
-				if not route.quick and DB.loadedRoute == route.id then table.insert(tags, L.ROUTE_TAG_LOADED) end
+				if route == ChosenRoute() then table.insert(tags, L.ROUTE_TAG_CHOSEN) end
 				Print(string.format("  %s%s (%d)%s", route.quick and "» " or "", route.name or "?", #route.stops,
 					#tags > 0 and (" |cff999999– " .. table.concat(tags, ", ") .. "|r") or ""))
 			end
-		elseif sub == W.load or sub == W.new then
+		-- "load" (2.x) sigue valiendo como "select", aunque la ayuda ya no lo muestra
+		elseif sub == W.select or sub == W.load or sub == W.new then
 			if rest == "" then
 				Print(L.ROUTE_USAGE)
 			elseif sub == W.new then
 				CreateRoute(rest)
 			else
 				local route, matches = FindSavedRoute(rest)
+				-- La Ruta temporal, por su nombre entero
+				if not route and rest:lower() == (L.CURRENT_ROUTE or ""):lower() then
+					route = CurrentRoute() or EnsureCurrentRoute()
+				end
 				if route then
-					LoadRoute(route)
+					ChooseRoute(route)
+					Print(L.ROUTE_CHOSEN:format(route.name or "?"))
 				else
 					Print((matches > 1 and L.ROUTE_AMBIGUOUS or L.ROUTE_NOT_FOUND):format(rest))
 				end
@@ -4622,7 +4569,7 @@ do
 				{ W.manage, L.HELP_MANAGE },
 				{ W.import, L.HELP_IMPORT },
 				{ W.route .. " " .. W.list, L.HELP_ROUTE_LIST },
-				{ W.route .. " " .. W.load .. " " .. L.HELP_NAME, L.HELP_ROUTE_LOAD },
+				{ W.route .. " " .. W.select .. " " .. L.HELP_NAME, L.HELP_ROUTE_SELECT },
 				{ W.route .. " " .. W.new .. " " .. L.HELP_NAME, L.HELP_ROUTE_NEW },
 				{ W.route .. " " .. W.restart, L.HELP_ROUTE_RESTART },
 				{ W.clear, L.HELP_CLEAR },
