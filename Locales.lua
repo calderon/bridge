@@ -124,7 +124,7 @@ local L = {
 	SHARE_GUILD = "Guild",
 	DEFAULT_ROUTE = "My route",
 	CURRENT_ROUTE = "Current route",
-	BUTTON_TIP_ROUTE = "Current route: %s",
+	BUTTON_TIP_ROUTE = "Route: %s",
 	ROUTE_MODIFIED = "%s (modified)",
 	MENU_COMPASS = "Show compass",
 	MENU_ARRIVAL = "Arrival notice",
@@ -346,7 +346,7 @@ if locale == "esES" or locale == "esMX" then
 	L.SHARE_GUILD = "Hermandad"
 	L.DEFAULT_ROUTE = "Mi ruta"
 	L.CURRENT_ROUTE = "Ruta actual"
-	L.BUTTON_TIP_ROUTE = "Ruta actual: %s"
+	L.BUTTON_TIP_ROUTE = "Ruta: %s"
 	L.ROUTE_MODIFIED = "%s (modificada)"
 	L.MENU_COMPASS = "Mostrar brújula"
 	L.MENU_ARRIVAL = "Aviso al llegar"
