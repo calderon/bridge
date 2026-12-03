@@ -307,9 +307,50 @@ end
 ---------------------------------------------------------------------------
 
 -- Cada parada tiene un id que no cambia aunque se reordene, renombre o mueva
+-- Contador de la cuenta (y no del personaje): así dos personajes no dan el mismo id a
+-- paradas de una misma ruta compartida
 local function NewStopId()
-	DB.nextId = (DB.nextId or 0) + 1
-	return DB.nextId
+	local store = SharedDB or DB
+	store.nextId = math.max(store.nextId or 0, DB.nextId or 0) + 1
+	DB.nextId = store.nextId
+	return store.nextId
+end
+
+-- Progreso de cada personaje en las rutas compartidas. Mientras juegas, la parada alcanzada
+-- lleva st.reached, como en cualquier ruta; al salir (o con /reload) se guarda en los datos
+-- del personaje (DB.sharedProgress[id de ruta] = { [id de parada] = true }) y se quita de la
+-- ruta, y al entrar se pone el de quien entra. Las rutas privadas ya son de cada personaje.
+local SharedProgress = {}
+do
+	function SharedProgress.Load()
+		DB.sharedProgress = DB.sharedProgress or {}
+		for _, route in ipairs(SharedDB.routes) do
+			local done = DB.sharedProgress[tostring(route.id)] or {}
+			local seen = {}
+			for _, st in ipairs(route.stops) do
+				-- Ids repetidos (de antes del contador de la cuenta): uno nuevo
+				if not st.id or seen[st.id] then st.id = NewStopId() end
+				seen[st.id] = true
+				st.reached = done[st.id] or nil
+			end
+		end
+	end
+
+	function SharedProgress.Save()
+		local progress = {}
+		for _, route in ipairs(SharedDB.routes) do
+			local done
+			for _, st in ipairs(route.stops) do
+				if st.reached and st.id then
+					done = done or {}
+					done[st.id] = true
+				end
+				st.reached = nil -- la ruta compartida no guarda el progreso de nadie
+			end
+			if done then progress[tostring(route.id)] = done end
+		end
+		DB.sharedProgress = progress
+	end
 end
 
 -- Copia de una parada para otros addons (nunca la tabla interna)
@@ -3227,15 +3268,15 @@ local function CreateManager()
 		self.RouteName:SetWidth(240)
 		self.RouteName:SetText(nothing and "" or (route.name or "?"))
 		self.RouteName:SetWidth(math.max(1, math.min(math.ceil(self.RouteName:GetStringWidth()) + 2, 240)))
-		-- Iconos junto al nombre: en la Ruta actual, duplicar y reiniciar; en las guardadas,
-		-- renombrar, duplicar y borrar. Se colocan seguidos, sin huecos.
+		-- Iconos junto al nombre: en la Ruta actual, duplicar, reiniciar y vaciar; en las guardadas,
+		-- renombrar, duplicar, reiniciar y borrar. Se colocan seguidos, sin huecos.
 		local current = route.quick == true
 		self.RenameRoute:SetShown(not nothing and not current)
 		self.DuplicateRoute:SetShown(not nothing)
 		self.ChooseOnMap:SetShown(not nothing)
 		SetButtonEnabled(self.ChooseOnMap, ChosenRoute() ~= route)
 		if BridgeRouteSelector then BridgeRouteSelector:Refresh() end -- por si cambió el nombre
-		self.RestartRoute:SetShown(not nothing and current)
+		self.RestartRoute:SetShown(not nothing)
 		SetButtonEnabled(self.RestartRoute, HasReached(route))
 		self.DeleteRoute:SetShown(not nothing and not current)
 		self.ClearRoute:SetShown(not nothing and current)
@@ -4687,8 +4728,11 @@ local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("MODIFIER_STATE_CHANGED")
+f:RegisterEvent("PLAYER_LOGOUT")
 f:SetScript("OnEvent", function(_, event, name)
-	if event == "ADDON_LOADED" then
+	if event == "PLAYER_LOGOUT" then
+		if DB and SharedDB then SharedProgress.Save() end
+	elseif event == "ADDON_LOADED" then
 		if name == ADDON then
 			BridgeAddonDB = BridgeAddonDB or {}
 			DB = BridgeAddonDB
@@ -4697,6 +4741,7 @@ f:SetScript("OnEvent", function(_, event, name)
 			SharedDB = BridgeSharedDB
 			SharedDB.routes = SharedDB.routes or {}
 			MigrateData()
+			SharedProgress.Load()
 			if DB.showPins == nil then DB.showPins = true end
 			if DB.showButton == nil then DB.showButton = true end
 			-- Restos de versiones anteriores
