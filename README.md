@@ -21,7 +21,7 @@ Stops are grouped into **routes**: a herbalism circuit, the quests of a zone, yo
 * **Descriptions**: give a stop an optional description; it shows in its tooltip on the map and the minimap.
 * **Names**: each stop can have its own; drop a stop on a map icon and it takes the icon's name.
 * **Minimap**: stops also show while you walk; far-away ones sit on the edge, pointing the way.
-* **Compass**: an on-screen arrow with the next stop's name, distance and estimated time of arrival.
+* **Compass**: an on-screen arrow with the next stop's name, distance and estimated time of arrival. Click any stop on the map to be taken straight to it instead.
 * **Arrival notice**: an on-screen banner, *"You have arrived at… · Next stop: …"*, with a line in chat and a sound. It can be turned off.
 * **Your corpse**: when you die and release your spirit, the compass takes you to your body first; the stop goes away when you resurrect.
 * **Manage routes**: a window with all your routes and their stops: create, rename, duplicate, delete, search, reorder, and move or copy stops between routes.
@@ -76,6 +76,7 @@ Open the world map (**M** key).
 | Add a stop to the route chosen on the map | **Alt + click** on the map | **⌥ Option + click** |
 | Add a stop named after a map icon *(wait for its tooltip)* | **Alt + click** on the icon | **⌥ + click** on the icon |
 | Go only to that point (in the Temporary route) | **Alt + Shift + click** | **⌥ + ⇧ + click** |
+| Be guided to a stop without changing the route *(click it again to go back to the route)* | **Click** on it | Same |
 | Remove a stop | **Alt + click** on it | **⌥ + click** on it |
 | Move a stop | **Alt + drag** | **⌥ + drag** |
 | Stop menu (edit name and description, share, remove) | **Alt + right-click** | **⌥ + two-finger click** |
@@ -105,6 +106,7 @@ Bridge's menu:
   * **Share route** (three dots, at the top right): sends the route to your party, raid, battleground, guild or the player you target. Players with Bridge see *Add this route: [name (N stops)]* in the chat; one click saves it as one of their saved routes (their chosen route does not change). Players without Bridge see where to get it. The link works until they reload or log out. Up to 100 stops; your corpse is not sent. The Temporary route is shared as *<character>'s route*.
   * Two more buttons at the top right: **Export route** (arrow going up) shows the route as a list of `/way` lines ready to copy (with the map number instead of the zone name, so it works in any game language; descriptions are not included). **Import stops** (arrow going down) opens a box where you can paste many `/way` lines at once into the route shown in the window: each one becomes a stop, in order (with or without `/way` in front). Lines repeating a stop you already have are skipped, and you can tick a box to clear the route's stops first, or **Import as a new route** (if the text starts with `# Bridge: <name>`, as exported routes do, that name is suggested and the box is ticked for you). Lines starting with `#` are ignored.
   * **Esc** closes this window (not the map). If you opened it with the map open, it also closes when the map closes (for example, when you open the character sheet).
+* **Back to the route**: when you clicked a stop to be guided to it, go back to the route.
 * **Empty Temporary route** (it asks first). Saved routes are never emptied from here, and your corpse stays.
 * **Units** ▸ **Yards** or **Meters**. Meters by default (yards if the game is in US English).
 * **Show compass** (off by default).
@@ -115,7 +117,7 @@ To move both buttons: **Shift + drag** either of them (`/bridge button reset` pu
 
 #### Compass and arrival
 
-The compass points in a straight line to the next stop you haven't reached yet and shows, above the stop's name, the route you are following and your position in it (e.g. Herbalism · 3/12), then the distance and the estimated time of arrival (ETA), worked out from how fast you are getting closer; it is hidden while you are standing still or moving away. Drag it to move it. Within 10 yards, the stop is marked as reached (it stays saved in its route and turns grey on the map, the minimap and the Manage routes list until you restart the route), the arrival notice shows up (if turned on) and the compass moves on to the next stop. After the last one, the notice says the route is completed. The compass is what detects your arrival: if it is turned off, the route doesn't advance.
+The compass points in a straight line to the next stop you haven't reached yet and shows, above the stop's name, the route you are following and your position in it (e.g. Herbalism · 3/12), then the distance and the estimated time of arrival (ETA), worked out from how fast you are getting closer; it is hidden while you are standing still or moving away. Drag it to move it. If you click a stop on the map, the compass takes you to that one instead (it says "Destination" on top, and shows even if it is turned off); when you get there, or click it again, it goes back to the route. Within 10 yards, the stop is marked as reached (it stays saved in its route and turns grey on the map, the minimap and the Manage routes list until you restart the route), the arrival notice shows up (if turned on) and the compass moves on to the next stop. After the last one, the notice says the route is completed. The compass is what detects your arrival: if it is turned off, the route doesn't advance.
 
 #### Your corpse
 
@@ -210,7 +212,7 @@ Las paradas se agrupan en **rutas**: un circuito de herboristería, las misiones
 * **Descripciones**: añade a una parada una descripción opcional; sale en su tooltip del mapa y del minimapa.
 * **Nombres**: cada parada puede tener el suyo; si pones la parada sobre un icono del mapa, toma su nombre.
 * **Minimapa**: las paradas también se ven al ir caminando; las lejanas se quedan en el borde, señalando hacia dónde están.
-* **Brújula**: flecha en pantalla con el nombre de la siguiente parada, la distancia y el tiempo estimado de llegada.
+* **Brújula**: flecha en pantalla con el nombre de la siguiente parada, la distancia y el tiempo estimado de llegada. Haz clic en cualquier parada del mapa para que te lleve directamente a ella.
 * **Aviso al llegar**: un cartel en pantalla, *"Has llegado a… · Siguiente parada: …"*, con una línea en el chat y un sonido. Se puede desactivar.
 * **Tu cadáver**: al morir y liberar el espíritu, la brújula te lleva primero a tu cuerpo; la parada se quita al resucitar.
 * **Gestionar rutas**: una ventana con todas tus rutas y sus paradas: crear, renombrar, duplicar, borrar, buscar, ordenar, y mover o copiar paradas entre rutas.
@@ -265,6 +267,7 @@ Abre el mapa del mundo (tecla **M**).
 | Añadir una parada a la ruta elegida en el mapa | **Alt + clic** en el mapa | **⌥ Opción + clic** |
 | Añadir una parada con el nombre de un icono *(espera a que salga su tooltip)* | **Alt + clic** sobre el icono | **⌥ + clic** sobre el icono |
 | Ir solo a ese punto (en la Ruta temporal) | **Alt + Mayús + clic** | **⌥ + ⇧ + clic** |
+| Ir a una parada sin cambiar la ruta *(otro clic sobre ella vuelve a la ruta)* | **Clic** sobre ella | Igual |
 | Quitar una parada | **Alt + clic** sobre ella | **⌥ + clic** sobre ella |
 | Mover una parada | **Alt + arrastrar** | **⌥ + arrastrar** |
 | Menú de la parada (editar nombre y descripción, compartir, quitar) | **Alt + clic derecho** | **⌥ + clic con dos dedos** |
@@ -294,6 +297,7 @@ El menú de Bridge:
   * **Compartir ruta** (tres puntos, arriba a la derecha): manda la ruta a tu grupo, banda, campo de batalla, hermandad o al jugador que tengas de objetivo. Quien tenga Bridge ve *Añade esta ruta: [nombre (N paradas)]* en el chat; con un clic se guarda entre sus rutas guardadas (su ruta elegida no cambia). Quien no lo tenga ve dónde conseguirlo. El enlace sirve hasta que recarga o sale del juego. Hasta 100 paradas; tu cadáver no se manda. La Ruta temporal se comparte como *Ruta de <personaje>*.
   * Otros dos botones arriba a la derecha: **Exportar ruta** (flecha hacia arriba) muestra la ruta como una lista de líneas `/way` lista para copiar (con el número de mapa en vez del nombre de la zona, para que sirva en cualquier idioma del juego; sin las descripciones). **Importar paradas** (flecha hacia abajo) abre un cuadro donde puedes pegar muchas líneas `/way` a la vez en la ruta que ves en la ventana: cada una se convierte en una parada, en orden (con o sin `/way` delante). Las líneas que repiten una parada que ya tienes se saltan, y puedes marcar una casilla para borrar antes las paradas de la ruta, o **Importar como ruta nueva** (si el texto empieza por `# Bridge: <nombre>`, como las rutas exportadas, se propone ese nombre y la casilla se marca sola). Las líneas que empiezan por `#` se ignoran.
   * **Esc** cierra esta ventana (no el mapa). Si la abriste con el mapa abierto, se cierra también cuando se cierra el mapa (por ejemplo, al abrir la hoja de personaje).
+* **Volver a la ruta**: si hiciste clic en una parada para ir a ella, vuelve a la ruta.
 * **Vaciar Ruta temporal** (pregunta antes). Desde aquí nunca se vacía una ruta guardada, y tu cadáver se queda.
 * **Unidades** ▸ **Yardas** o **Metros**. De entrada, metros (yardas si el juego está en inglés de EE. UU.).
 * **Mostrar brújula** (desactivada de entrada).
@@ -304,7 +308,7 @@ Para mover los dos botones: **Mayús + arrastrar** cualquiera de ellos (`/bridge
 
 #### Brújula y llegada
 
-La brújula apunta en línea recta a la siguiente parada a la que aún no has llegado y muestra, sobre el nombre de la parada, la ruta que sigues y en qué parada vas (p. ej. Herboristería · 3/12), y después la distancia y el tiempo estimado de llegada, calculado según lo rápido que te acercas; no aparece si estás parado o te alejas. Arrástrala para moverla. Cuando estás a menos de 10 yardas, la parada queda marcada como alcanzada (sigue guardada en su ruta y se ve en gris en el mapa, el minimapa y la lista de Gestionar rutas hasta que reinicies la ruta), sale el aviso (si está activado) y la brújula pasa a la siguiente. Tras la última, el aviso dice que la ruta está completada. Es la brújula la que detecta la llegada: si está desactivada, la ruta no avanza.
+La brújula apunta en línea recta a la siguiente parada a la que aún no has llegado y muestra, sobre el nombre de la parada, la ruta que sigues y en qué parada vas (p. ej. Herboristería · 3/12), y después la distancia y el tiempo estimado de llegada, calculado según lo rápido que te acercas; no aparece si estás parado o te alejas. Arrástrala para moverla. Si haces clic en una parada del mapa, la brújula te lleva a esa (arriba pone "Destino", y sale aunque esté desactivada); al llegar, o con otro clic sobre ella, vuelve a la ruta. Cuando estás a menos de 10 yardas, la parada queda marcada como alcanzada (sigue guardada en su ruta y se ve en gris en el mapa, el minimapa y la lista de Gestionar rutas hasta que reinicies la ruta), sale el aviso (si está activado) y la brújula pasa a la siguiente. Tras la última, el aviso dice que la ruta está completada. Es la brújula la que detecta la llegada: si está desactivada, la ruta no avanza.
 
 #### Tu cadáver
 
