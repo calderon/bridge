@@ -5327,6 +5327,9 @@ end
 -- Solo se le vuelve a mandar si cambia algo más que las primeras paradas ya alcanzadas:
 -- esas ya las deja atrás él solo al llegar. Si pones una ruta tuya en EasyFind, Bridge no
 -- la toca hasta que cambie la suya; y solo borra la de EasyFind si era la que le mandó.
+-- EasyFind guarda su ruta al recargar o salir del juego: Bridge también guarda lo que le
+-- mandó (DB.easyFindSent, de cada personaje) y, si al entrar EasyFind sigue llevándolo,
+-- no se lo vuelve a mandar (calcular una ruta grande lleva segundos).
 ---------------------------------------------------------------------------
 
 do
@@ -5379,13 +5382,39 @@ do
 		return true
 	end
 
+	-- ¿Es la ruta nuestra? Se guarda para la próxima sesión (o se olvida)
+	local function SetOurs(dest)
+		ours = dest ~= nil
+		DB.easyFindSent = dest and sent and {
+			keys = sent, name = dest.name, mapID = dest.mapID, x = dest.x, y = dest.y,
+		} or nil
+	end
+
 	local function Clear(api)
 		if ours then
 			clearing = true
 			pcall(api.CallAction, "gps", "clear")
 			clearing = false
 		end
-		ours, expecting = false, nil
+		SetOurs(nil)
+		expecting = nil
+	end
+
+	-- Al entrar: si EasyFind sigue llevando lo que le mandamos, se da por mandado
+	local function Restore(api)
+		local saved = DB.easyFindSent
+		if not (DB.easyFindGPS and type(saved) == "table" and type(saved.keys) == "table") then
+			DB.easyFindSent = nil
+			return
+		end
+		local ok, dest = pcall(api.CallAction, "gps", "destination")
+		local same = ok and type(dest) == "table" and dest.name == saved.name and dest.mapID == saved.mapID
+			and math.abs((dest.x or 0) - (saved.x or 0)) < 0.001 and math.abs((dest.y or 0) - (saved.y or 0)) < 0.001
+		if same then
+			sent, ours = saved.keys, true
+		else
+			DB.easyFindSent = nil
+		end
 	end
 
 	local function Send()
@@ -5402,6 +5431,7 @@ do
 		for i, st in ipairs(list) do keys[i] = Key(st) end
 		if OnlyReached(keys) then
 			sent = keys
+			if DB.easyFindSent then DB.easyFindSent.keys = keys end
 			return
 		end
 		sent = keys
@@ -5443,6 +5473,7 @@ do
 	function EasyFindGPS.Toggle()
 		DB.easyFindGPS = not DB.easyFindGPS
 		sent = nil
+		if DB.easyFindGPS then DB.easyFindSent = nil end
 		Print(DB.easyFindGPS and L.EASYFIND_ON or L.EASYFIND_OFF)
 		EasyFindGPS.Sync()
 	end
@@ -5454,7 +5485,7 @@ do
 		pcall(api.On, "gps", "routeStarted", function(dest)
 			local name = type(dest) == "table" and dest.name
 			if expecting and name and expecting.names[name] then
-				ours = true
+				SetOurs(dest)
 				local secs = (debugprofilestop() - expecting.t) / 1000
 				if expecting.count >= BIG_TRIP then
 					Print(L.EASYFIND_READY:format(secs))
@@ -5462,13 +5493,17 @@ do
 					Print(L.DEBUG_EASYFIND_PLANNED:format(expecting.count, secs))
 				end
 			else
-				ours = false -- una ruta tuya en EasyFind
+				SetOurs(nil) -- una ruta tuya en EasyFind
 			end
 			expecting = nil
 		end)
 		pcall(api.On, "gps", "routeCleared", function()
-			if not clearing then ours, expecting = false, nil end
+			if not clearing then
+				SetOurs(nil)
+				expecting = nil
+			end
 		end)
+		Restore(api)
 		EasyFindGPS.Sync()
 	end
 end
