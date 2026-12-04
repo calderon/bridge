@@ -192,7 +192,6 @@ local L = {
 	BUTTON_TIP_DRAG = "Shift+drag: move these buttons",
 	SELECTOR_TITLE = "Route on the map",
 	MAPSCOUT_DESC = "Your Bridge routes and stops",
-	MAPSCOUT_SAVED = "Saved routes",
 	MAPSCOUT_ROUTE = "Route · %d stops",
 	MAPSCOUT_ROUTE_ONE = "Route · %d stop",
 	DESTINATION = "Destination",
@@ -467,7 +466,6 @@ if locale == "esES" or locale == "esMX" then
 	L.BUTTON_TIP_DRAG = "Mayús+arrastrar: mover estos botones"
 	L.SELECTOR_TITLE = "Ruta en el mapa"
 	L.MAPSCOUT_DESC = "Tus rutas y paradas de Bridge"
-	L.MAPSCOUT_SAVED = "Rutas guardadas"
 	L.MAPSCOUT_ROUTE = "Ruta · %d paradas"
 	L.MAPSCOUT_ROUTE_ONE = "Ruta · %d parada"
 	L.DESTINATION = "Destino"
