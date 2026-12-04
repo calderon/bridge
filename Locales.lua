@@ -178,6 +178,7 @@ local L = {
 	MENU_UNITS = "Units",
 	MENU_MAP_KEY = "Keys",
 	MENU_SETTINGS = "Settings",
+	NO_ROUTE = "None",
 	MAP_KEY_ALT = "Alt+click",
 	MAP_KEY_SHIFT = "Shift+click",
 	MAP_KEY_EASYFIND = "EasyFind GPS is loaded and Alt+click on the map also starts its directions, so Bridge uses Shift instead: Shift+click adds or removes a stop, Shift+drag moves it, Shift+right-click opens its menu and Ctrl+Shift+click goes only there. You can change it in Bridge's menu (Settings » Keys).",
@@ -459,6 +460,7 @@ if locale == "esES" or locale == "esMX" then
 	L.MENU_UNITS = "Unidades"
 	L.MENU_MAP_KEY = "Teclas"
 	L.MENU_SETTINGS = "Ajustes"
+	L.NO_ROUTE = "Ninguna"
 	L.MAP_KEY_ALT = "Alt+clic"
 	L.MAP_KEY_SHIFT = "Mayús+clic"
 	L.MAP_KEY_EASYFIND = "EasyFind GPS está cargado y Alt+clic en el mapa también inicia su camino, así que Bridge usa Mayús: Mayús+clic añade o quita una parada, Mayús+arrastrar la mueve, Mayús+clic derecho abre su menú y Ctrl+Mayús+clic va solo ahí. Puedes cambiarlo en el menú de Bridge (Ajustes » Teclas)."

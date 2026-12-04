@@ -93,7 +93,7 @@ When you add a stop, a small box shows a suggested name: **Enter** accepts it (o
 
 At the bottom left of the world map there are two buttons:
 
-* The **route selector** shows the route you are following. Click it to choose another one: the Temporary route or one of your saved routes (shared ones in blue). The chosen route is the one shown on the map and the minimap, followed by the compass and AzerothGPS, and the one that gets new stops (Alt+click, `/way`, Questie, other addons, stops shared with you). Each character has its own choice.
+* The **route selector** shows the route you are following. Click it to choose another one: the Temporary route or one of your saved routes (shared ones in blue), or **None** to follow no route (no pins, compass or notices; the Temporary route keeps its stops, and adding a stop chooses it again). The chosen route is the one shown on the map and the minimap, followed by the compass and AzerothGPS, and the one that gets new stops (Alt+click, `/way`, Questie, other addons, stops shared with you). Each character has its own choice.
 * The **Bridge icon**, next to it, opens Bridge's menu.
 
 Bridge's menu:
@@ -302,7 +302,7 @@ Al añadir una parada sale una cajita con un nombre propuesto: **Intro** acepta 
 
 Abajo a la izquierda del mapa del mundo hay dos botones:
 
-* El **selector de ruta** muestra la ruta que sigues. Haz clic para elegir otra: la Ruta temporal o una de tus rutas guardadas (las compartidas, en azul). La ruta elegida es la que se ve en el mapa y el minimapa, la que siguen la brújula y AzerothGPS, y la que recibe las paradas nuevas (Alt+clic, `/way`, Questie, otros addons, paradas que te comparten). Cada personaje tiene su propia elección.
+* El **selector de ruta** muestra la ruta que sigues. Haz clic para elegir otra: la Ruta temporal o una de tus rutas guardadas (las compartidas, en azul), o **Ninguna** para no seguir ninguna ruta (sin pines, brújula ni avisos; la Ruta temporal conserva sus paradas, y al añadir una parada se vuelve a elegir). La ruta elegida es la que se ve en el mapa y el minimapa, la que siguen la brújula y AzerothGPS, y la que recibe las paradas nuevas (Alt+clic, `/way`, Questie, otros addons, paradas que te comparten). Cada personaje tiene su propia elección.
 * El **icono de Bridge**, a su lado, abre el menú de Bridge.
 
 El menú de Bridge:

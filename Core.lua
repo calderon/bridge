@@ -18,7 +18,6 @@ va de Bridge a AzerothGPS (y del aviso de llegada de su API, de vuelta).
 
 local ADDON, ns = ...
 local L, W = ns.L, ns.W -- textos en el idioma del juego y palabras de los comandos (Locales.lua)
-local PIN_TEMPLATE = "BridgePinTemplate"
 
 -- La versión va aquí (y no solo en el .toc) porque el juego no relee el .toc con /reload.
 -- No cambiarla a mano: release-please la actualiza aquí y en Bridge.toc en cada versión.
@@ -141,10 +140,23 @@ local function WipeKeepingCorpse(stops)
 	end
 end
 
+-- "Ninguna" en el selector del mapa (DB.chosenRoute = 0): no se sigue nada. Se hace
+-- pasar por una ruta vacía que no está guardada (route.none): sin pines, brújula, avisos
+-- ni guía; tu cadáver sigue, porque va en la Ruta temporal. Las paradas nuevas no van
+-- aquí: antes se elige la Ruta temporal (NoRoute.Leave). (Una sola tabla por el límite
+-- de 200 locales.)
+local NoRoute = { route = { id = 0, stops = {}, none = true } }
+
 -- La ruta elegida en el selector del mapa (de cada personaje, DB.chosenRoute = su id). Si
 -- no hay ninguna elegida, o ya no existe (borrada, o compartida y borrada por otro
 -- personaje), la Ruta temporal.
 local function ChosenRoute()
+	local none = NoRoute.route
+	if DB.chosenRoute == none.id then
+		none.name = L.NO_ROUTE
+		if #none.stops > 0 then wipe(none.stops) end -- nunca guarda nada
+		return none
+	end
 	if DB.chosenRoute then
 		for _, route in ipairs(AllRoutes()) do
 			if route.id == DB.chosenRoute then return route end
@@ -163,6 +175,11 @@ local function ChooseRoute(route)
 	if BridgeRouteSelector then BridgeRouteSelector:Refresh() end
 	local now = ChosenRoute()
 	if now ~= before and AfterRouteChosen then AfterRouteChosen(now) end
+end
+
+-- Antes de añadir una parada a la ruta elegida: con "Ninguna", se elige la Ruta temporal
+function NoRoute.Leave()
+	if ChosenRoute().none then ChooseRoute(EnsureTemporaryRoute()) end
 end
 
 -- ¿Dos listas de paradas son iguales? Mismas paradas, en el mismo orden, con el mismo
@@ -686,6 +703,8 @@ local function CommitStop(zMap, zx, zy, zoneName, name, exclusive, opts)
 		-- Nunca se vacía una ruta guardada: se pasa a la Ruta temporal
 		opts.route = nil
 		ChooseRoute(EnsureTemporaryRoute())
+	elseif not opts.route then
+		NoRoute.Leave()
 	end
 	local active = IsChosenRoute(opts.route)
 	-- "Ir solo ahí" (Establecer ruta de Questie, Alt+Mayús+clic, RouteTo): se vacía la Ruta
@@ -959,7 +978,8 @@ AfterRouteChosen = function(route)
 	destination = nil -- el destino era de la otra ruta
 	RebuildRoute()
 	RefreshPins()
-	Fire("ACTIVE_ROUTE_CHANGED", { id = route.id, name = route.name })
+	-- Con "Ninguna", sin id ni nombre
+	Fire("ACTIVE_ROUTE_CHANGED", route.none and {} or { id = route.id, name = route.name })
 end
 
 local function RemoveStop(index, route)
@@ -1158,7 +1178,7 @@ end
 -- Reiniciar el recorrido: ninguna parada alcanzada. Si es la elegida, la brújula vuelve
 -- a la primera y AzerothGPS recibe otra vez la ruta entera.
 local function RestartRoute(route)
-	if not route then return end
+	if not route or route.none then return end
 	for _, st in ipairs(route.stops) do st.reached = nil end
 	if IsChosenRoute(route) then RebuildRoute() end
 	RefreshPins()
@@ -1862,6 +1882,7 @@ local function OnExternalWay(msg)
 	end
 	local mapID, x, y, text = ParseWay(msg)
 	if not mapID then return false end
+	NoRoute.Leave()
 	for _, s in ipairs(Stops()) do
 		if s.mapID == mapID and math.abs(s.x - x) < 0.002 and math.abs(s.y - y) < 0.002 then return true end
 	end
@@ -2971,7 +2992,7 @@ local function AcquireBridgePin(map)
 	if pin then
 		pin:SetParent(canvas)
 	else
-		pin = CreateFrame("Frame", nil, canvas, PIN_TEMPLATE)
+		pin = CreateFrame("Frame", nil, canvas, "BridgePinTemplate") -- Pins.xml
 		pin:SetScript("OnEnter", pin.OnMouseEnter)
 		pin:SetScript("OnLeave", pin.OnMouseLeave)
 		pin:SetScript("OnMouseDown", pin.OnMouseDown)
@@ -3817,6 +3838,7 @@ local function CreateManager()
 			if route.id == self.selectedRouteId then return route end
 		end
 		local route = ChosenRoute()
+		if route.none then route = EnsureTemporaryRoute() end -- "Ninguna" no es una ruta
 		self.selectedRouteId = route.id
 		return route
 	end
@@ -4613,6 +4635,7 @@ local function CreateRouteSelector(bar)
 
 	-- Nombre de una ruta para la lista: las compartidas en azul
 	local function Label(route)
+		if route.none then return "|cffa0a0a0" .. L.NO_ROUTE .. "|r" end
 		if route.shared then return "|cff8cccff" .. (route.name or "?") .. "|r" end
 		return route.name or "?"
 	end
@@ -4624,6 +4647,12 @@ local function CreateRouteSelector(bar)
 	SetMenuClick(sel, bar, function(self)
 		local chosen = ChosenRoute()
 		local items = { { text = L.SELECTOR_TITLE, title = true } }
+		-- Arriba, "Ninguna": no seguir ninguna ruta (la Ruta temporal guarda sus paradas)
+		table.insert(items, {
+			text = Label(NoRoute.route), radio = true,
+			checked = function() return chosen.none end,
+			toggle = function() ChooseRoute(NoRoute.route) end,
+		})
 		for i, route in ipairs(AllRoutes()) do
 			if i == 2 then table.insert(items, { separator = true }) end
 			table.insert(items, {
@@ -6220,9 +6249,12 @@ do
 		return list
 	end
 
-	-- La ruta elegida en el mapa (también la Ruta temporal, con temporary = true)
+	-- La ruta elegida en el mapa (también la Ruta temporal, con temporary = true); nil con
+	-- "Ninguna"
 	function API.GetSelectedRoute()
-		return DB and PublicRoute(ChosenRoute()) or nil
+		local route = DB and ChosenRoute()
+		if not route or route.none then return nil end
+		return PublicRoute(route)
 	end
 
 	-- Elegir una ruta en el mapa (también la Ruta temporal): pasa a ser la que se sigue
@@ -6241,7 +6273,7 @@ do
 	-- Ya no se cargan rutas, así que modified es siempre false.
 	function API.GetLoadedRoute()
 		local route = DB and ChosenRoute()
-		if not route or route.quick then return nil end
+		if not route or route.quick or route.none then return nil end
 		local public = PublicRoute(route)
 		public.modified = false
 		return public

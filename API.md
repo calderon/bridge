@@ -71,7 +71,7 @@ Una ruta devuelta por la API (versión 2) tiene estos campos:
 | `BridgeAPI.GetDistance(id)` | yardas o `nil` | Distancia en línea recta desde el jugador. Siempre en yardas, aunque el jugador haya elegido metros. `nil` si no se puede saber (otro continente, mazmorra…) |
 | `BridgeAPI.HasAzerothGPS()` | `true`/`false` | Si las paradas se convierten en ruta |
 | `BridgeAPI.GetRoutes()` | lista | Las rutas guardadas, por orden alfabético (versión 2) |
-| `BridgeAPI.GetSelectedRoute()` | ruta | La ruta elegida en el mapa (también la Ruta temporal, con `temporary = true`) (versión 3) |
+| `BridgeAPI.GetSelectedRoute()` | ruta o `nil` | La ruta elegida en el mapa (también la Ruta temporal, con `temporary = true`); `nil` si se ha elegido «Ninguna» (versión 3) |
 | `BridgeAPI.SelectRoute(id)` | `true`/`false` | Elige una ruta en el mapa (también la Ruta temporal, con el `id` que da `GetSelectedRoute`): pasa a ser la que se sigue (versión 3) |
 | `BridgeAPI.CreateRoute(nombre [, descripción])` | `id` o `nil` | Crea una ruta guardada vacía, con descripción opcional; escribe una línea en el chat; no la elige (versión 2) |
 | `BridgeAPI.RestartRoute()` | — | Reinicia la ruta elegida: vuelve a la primera parada; no lanza ningún evento (versión 2) |
@@ -104,7 +104,7 @@ Las paradas añadidas por la API **nunca** muestran la cajita para poner nombre.
 | `STOP_REACHED` | Se llega a una parada (no se quita: queda marcada como alcanzada) | La alcanzada (`reached = true`) |
 | `STOPS_REORDERED` | Cambia el orden | — |
 | `STOPS_CLEARED` | Se vacía la ruta elegida | — |
-| `ACTIVE_ROUTE_CHANGED` | Se elige otra ruta en el mapa (sus paradas pasan a ser las de la API), también al ir solo a un punto si no estaba elegida la Ruta temporal | `{ id, name }` de la ruta elegida |
+| `ACTIVE_ROUTE_CHANGED` | Se elige otra ruta en el mapa (sus paradas pasan a ser las de la API), también al ir solo a un punto si no estaba elegida la Ruta temporal | `{ id, name }` de la ruta elegida (`{}` si se elige «Ninguna») |
 
 `dueño` identifica a quien escucha (por ejemplo, el nombre de tu addon). Hay una función por dueño y evento: registrar otra la sustituye.
 
@@ -208,7 +208,7 @@ A route returned by the API (version 2) has these fields:
 | `BridgeAPI.GetDistance(id)` | yards or `nil` | Straight-line distance from the player. Always in yards, even if the player chose meters. `nil` if it can't be known (another continent, a dungeon…) |
 | `BridgeAPI.HasAzerothGPS()` | `true`/`false` | Whether stops become a route |
 | `BridgeAPI.GetRoutes()` | list | The saved routes, in alphabetical order (version 2) |
-| `BridgeAPI.GetSelectedRoute()` | route | The route chosen on the map (also the Temporary route, with `temporary = true`) (version 3) |
+| `BridgeAPI.GetSelectedRoute()` | route or `nil` | The route chosen on the map (also the Temporary route, with `temporary = true`); `nil` if "None" is chosen (version 3) |
 | `BridgeAPI.SelectRoute(id)` | `true`/`false` | Chooses a route on the map (also the Temporary route, with the `id` from `GetSelectedRoute`): it becomes the one followed (version 3) |
 | `BridgeAPI.CreateRoute(name [, description])` | `id` or `nil` | Creates an empty saved route, with an optional description; prints a line in chat; doesn't choose it (version 2) |
 | `BridgeAPI.RestartRoute()` | — | Restarts the chosen route: back to the first stop; fires no event (version 2) |
@@ -241,7 +241,7 @@ Stops added through the API **never** show the naming box.
 | `STOP_REACHED` | A stop is reached (it is not removed: it is marked as reached) | The reached one (`reached = true`) |
 | `STOPS_REORDERED` | The order changes | — |
 | `STOPS_CLEARED` | The chosen route is emptied | — |
-| `ACTIVE_ROUTE_CHANGED` | Another route is chosen on the map (its stops become the API's stops), also when going only to a point if the Temporary route was not chosen | `{ id, name }` of the chosen route |
+| `ACTIVE_ROUTE_CHANGED` | Another route is chosen on the map (its stops become the API's stops), also when going only to a point if the Temporary route was not chosen | `{ id, name }` of the chosen route (`{}` if "None" is chosen) |
 
 `owner` identifies the listener (for example, your addon's name). There is one function per owner and event: registering another one replaces it.
 
