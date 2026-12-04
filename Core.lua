@@ -5078,15 +5078,36 @@ local function CreateCompass()
 	return compass
 end
 
--- Se muestra cuando está activada y quedan paradas por alcanzar
-function UpdateCompassShown()
-	if not DB then return end
-	-- Con un destino elegido (modo TomTom) se muestra aunque esté desactivada
-	if (DB.showCompass and (CorpseStop() or NextStopIndex())) or Destination() then
-		CreateCompass().wait = 0
-		compass:Show()
-	elseif compass then
-		compass:Hide()
+do
+	-- Mientras EasyFind GPS te guía por la ruta, la brújula no se ve (una sola guía en
+	-- pantalla), pero Bridge sigue viendo cuándo llegas a cada parada, como hace la brújula.
+	local arrivalWatch = CreateFrame("Frame")
+	arrivalWatch:Hide()
+	arrivalWatch:SetScript("OnUpdate", function(self, elapsed)
+		self.wait = (self.wait or 0) - elapsed
+		if self.wait > 0 then return end
+		self.wait = 0.1
+		if HasGPS() or CorpseStop() then return end -- tu cadáver va primero y no se "alcanza"
+		local index, stop = NextStopIndex()
+		local targetIndex, target = Destination()
+		if target then index, stop = targetIndex, target end
+		if not stop then self:Hide() return end
+		local d = DistanceTo(stop)
+		if d and d <= ARRIVE_YARDS then ArriveAt(index) end
+	end)
+
+	-- Se muestra cuando está activada y quedan paradas por alcanzar
+	function UpdateCompassShown()
+		if not DB then return end
+		local leading = EasyFindGPS.Leading and EasyFindGPS.Leading()
+		-- Con un destino elegido (modo TomTom) se muestra aunque esté desactivada
+		if not leading and ((DB.showCompass and (CorpseStop() or NextStopIndex())) or Destination()) then
+			CreateCompass().wait = 0
+			compass:Show()
+		elseif compass then
+			compass:Hide()
+		end
+		if leading and (NextStopIndex() or Destination()) then arrivalWatch:Show() else arrivalWatch:Hide() end
 	end
 end
 
@@ -5384,10 +5405,17 @@ do
 
 	-- ¿Es la ruta nuestra? Se guarda para la próxima sesión (o se olvida)
 	local function SetOurs(dest)
+		local was = ours
 		ours = dest ~= nil
 		DB.easyFindSent = dest and sent and {
 			keys = sent, name = dest.name, mapID = dest.mapID, x = dest.x, y = dest.y,
 		} or nil
+		if ours ~= was then UpdateCompassShown() end -- la brújula se va o vuelve
+	end
+
+	-- ¿EasyFind GPS te guía por la ruta de Bridge? (entonces la brújula no se ve)
+	function EasyFindGPS.Leading()
+		return DB and DB.easyFindGPS and ours or false
 	end
 
 	local function Clear(api)
@@ -5412,6 +5440,7 @@ do
 			and math.abs((dest.x or 0) - (saved.x or 0)) < 0.001 and math.abs((dest.y or 0) - (saved.y or 0)) < 0.001
 		if same then
 			sent, ours = saved.keys, true
+			UpdateCompassShown()
 		else
 			DB.easyFindSent = nil
 		end
