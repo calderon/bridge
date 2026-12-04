@@ -201,6 +201,19 @@ local function NextStopIndex(after)
 	end
 end
 
+-- Modo TomTom: la parada elegida con un clic en su pin. La brújula (y AzerothGPS) van a
+-- ella sin cambiar la ruta ni su orden; al llegar, o al elegir otra ruta, se vuelve a la
+-- ruta. Solo dura mientras juegas (no se guarda). Destination() da su posición y la parada,
+-- o nada si no hay (o si ya no está en la ruta elegida).
+local destination
+local function Destination()
+	if not destination then return end
+	for i, st in ipairs(Stops()) do
+		if st == destination then return i, st end
+	end
+	destination = nil
+end
+
 -- Como NextStopIndex, pero sin contar tu cadáver (para no poner nada delante de él)
 local function NextWaypointIndex()
 	for i, st in ipairs(Stops()) do
@@ -847,6 +860,12 @@ local function RebuildRoute()
 		rebuildPending = false
 		SendToGPS("/agps clear")
 		ResendCorpse() -- tu cadáver primero, sea cual sea la ruta elegida
+		local _, target = Destination()
+		if target then
+			-- Modo TomTom: solo la parada elegida
+			if target.line then SendToGPS(target.line) end
+			return
+		end
 		for _, other in ipairs(Stops()) do
 			-- Las ya alcanzadas no: AzerothGPS solo lleva lo que queda del recorrido
 			if other.line and not other.reached and not other.corpse then SendToGPS(other.line) end
@@ -854,9 +873,23 @@ local function RebuildRoute()
 	end)
 end
 
+-- Modo TomTom: guiar a esta parada, o volver a la ruta si ya era el destino
+local function ToggleDestination(stop)
+	if not stop or stop == destination then
+		destination = nil
+		Print(L.DESTINATION_CLEARED)
+	else
+		destination = stop
+		Print(L.DESTINATION_SET:format(stop.name or "?"))
+	end
+	RebuildRoute()
+	RefreshPins()
+end
+
 -- Se ha elegido otra ruta en el mapa: AzerothGPS recibe la nueva, y el mapa (y Gestionar
 -- rutas, si está abierta) la enseña
 AfterRouteChosen = function(route)
+	destination = nil -- el destino era de la otra ruta
 	RebuildRoute()
 	RefreshPins()
 	Fire("ACTIVE_ROUTE_CHANGED", { id = route.id, name = route.name })
@@ -1813,17 +1846,18 @@ function BridgePinMixin:OnLoad()
 	self:UpdatePassThrough()
 end
 
--- Sin Alt, los clics atraviesan el marcador: el mapa y Leatrix funcionan igual.
--- Con Alt pulsado, el marcador recibe el clic izquierdo: clic = quitar, arrastrar = mover.
--- Todo lo de Bridge va con Alt: Alt+clic quita, Alt+arrastrar mueve, Alt+clic derecho
--- abre el menú. Sin Alt, los dos botones atraviesan el pin: el mapa y Leatrix (ir
--- atrás, cambiar de zona…) funcionan igual que si el pin no estuviera.
+-- Con Alt, el marcador recibe los dos botones: Alt+clic quita, Alt+arrastrar mueve,
+-- Alt+clic derecho abre el menú. Sin Alt, el clic izquierdo lo elige como destino (modo
+-- TomTom) y el derecho lo atraviesa: el mapa y Leatrix (ir atrás…) funcionan igual. En
+-- modo ruta, los dos lo atraviesan (el clic en el mapa añade o quita paradas).
 function BridgePinMixin:UpdatePassThrough()
 	if not self.SetPassThroughButtons then return end
 	if IsAltKeyDown() or self.pressing then
 		pcall(self.SetPassThroughButtons, self) -- recibe los dos botones
-	else
+	elseif routeMode then
 		pcall(self.SetPassThroughButtons, self, "LeftButton", "RightButton")
+	else
+		pcall(self.SetPassThroughButtons, self, "RightButton")
 	end
 end
 
@@ -1854,7 +1888,7 @@ end
 function BridgePinMixin:OnAcquired(stop, index, x, y)
 	self.stop = stop
 	self.index = index
-	ApplyLook(self.Icon, self.Label, stop, index)
+	ApplyLook(self.Icon, self.Label, stop, index, stop == destination) -- el destino, resaltado
 	self:SetPosition(x, y)
 	self:ApplyCurrentScale()
 	self:ApplyFrameLevel()
@@ -1864,12 +1898,16 @@ end
 function BridgePinMixin:OnReleased()
 	self:StopTooltipTicker()
 	self:SetHighlighted(false)
-	self.pressing, self.dragging = nil, nil
+	self.pressing, self.dragging, self.clicking = nil, nil, nil
 	self:SetScript("OnUpdate", nil)
 	if MapCanvasPinMixin.OnReleased then MapCanvasPinMixin.OnReleased(self) end
 end
 
 function BridgePinMixin:OnMouseDown(button)
+	if button == "LeftButton" and not IsAltKeyDown() then
+		self.clicking = true -- clic sin Alt: elegirlo como destino (al soltar)
+		return
+	end
 	if button ~= "LeftButton" or not IsAltKeyDown() then return end
 	self.pressing = true
 	self.dragging = false
@@ -1900,6 +1938,14 @@ function BridgePinMixin:OnMouseUp(button)
 		if self.index and not self.pressing then
 			GameTooltip:Hide()
 			OpenStopMenu(self)
+		end
+		return
+	end
+	if button == "LeftButton" and self.clicking then
+		self.clicking = nil
+		if self.stop and not routeMode then
+			GameTooltip:Hide()
+			ToggleDestination(self.stop)
 		end
 		return
 	end
@@ -1956,6 +2002,9 @@ function BridgePinMixin:FillTooltip()
 		GameTooltip:AddLine(L.UNKNOWN_DISTANCE, 1, 1, 1)
 	end
 	GameTooltip:AddLine(string.format("%s (%.2f, %.2f)", stop.zone or "?", (stop.x or 0) * 100, (stop.y or 0) * 100), 0.7, 0.7, 0.7)
+	if not routeMode then
+		GameTooltip:AddLine(stop == destination and L.PIN_TIP_UNGUIDE or L.PIN_TIP_GUIDE, 0.6, 0.8, 1)
+	end
 	GameTooltip:Show()
 end
 
@@ -1967,7 +2016,7 @@ function BridgePinMixin:StopTooltipTicker()
 end
 
 function BridgePinMixin:SetHighlighted(on)
-	ApplyLook(self.Icon, self.Label, self.stop, self.index, on)
+	ApplyLook(self.Icon, self.Label, self.stop, self.index, on or (self.stop ~= nil and self.stop == destination))
 end
 
 function BridgePinMixin:OnMouseEnter()
@@ -3284,6 +3333,7 @@ end
 local function SetRouteMode(on)
 	routeMode = on
 	UpdateButton()
+	RefreshPins() -- los pines cambian cómo atienden el clic
 	Print(on and L.ROUTE_MODE_ON or L.ROUTE_MODE_OFF)
 end
 
@@ -3448,6 +3498,7 @@ local function CreateMapButton()
 			{ text = "Bridge", title = true },
 			{ text = routeMode and L.MENU_ROUTE_MODE_OFF or L.MENU_ROUTE_MODE_ON, func = function() SetRouteMode(not routeMode) end },
 			{ text = L.MENU_MANAGE, func = function() ToggleManager() end },
+			{ text = L.MENU_STOP_GUIDING, disabled = not Destination(), func = function() ToggleDestination(nil) end },
 			{ text = L.MENU_CLEAR_STOPS, disabled = TemporaryStopCount() == 0, func = function() ConfirmClearTemporary(button) end },
 			{ text = L.MENU_UNITS, sub = {
 				{ text = L.UNITS_YARDS, check = true,
@@ -3517,6 +3568,17 @@ local function HookArrivals()
 	if type(api) ~= "table" or (tonumber(api.version) or 0) < 14 or type(api.OnArrive) ~= "function" then return end
 	pcall(api.OnArrive, ADDON, function(info)
 		if type(info) ~= "table" then return end
+		-- Modo TomTom: AzerothGPS solo llevaba el destino; se marca ese y se vuelve a la ruta
+		local targetIndex, target = Destination()
+		if target and (info.last or info.x) then
+			ReachStop(targetIndex)
+			destination = nil
+			RebuildRoute()
+			local _, nextStop = NextStopIndex()
+			if AnnounceArrival then AnnounceArrival(target, nextStop) end
+			RefreshPins()
+			return
+		end
 		if info.last then
 			-- Fin de su ruta: todas las que quedaban se dan por alcanzadas (siguen guardadas).
 			-- Tu cadáver no: se quita al resucitar.
@@ -3616,6 +3678,10 @@ end
 local function ArriveAt(index)
 	local s = ReachStop(index)
 	if not s then return end
+	if s == destination then
+		destination = nil -- llegaste al destino: se vuelve a la ruta
+		RebuildRoute()
+	end
 	RefreshPins()
 	local _, nextStop = NextStopIndex()
 	AnnounceArrival(s, nextStop)
@@ -3667,14 +3733,19 @@ local function UpdateCompass(self, elapsed)
 	if self.wait > 0 then return end
 	self.wait = 0.05
 	local index, stop = NextStopIndex()
+	-- Modo TomTom: la parada elegida con un clic
+	local targetIndex, target = Destination()
+	if target then index, stop = targetIndex, target end
 	-- Tu cadáver va primero, sea cual sea la ruta elegida
 	local corpse = CorpseStop()
-	if corpse then index, stop = nil, corpse end
+	if corpse then index, stop, target = nil, corpse, nil end
 	if not stop then self:Hide() return end
 	local eta = UpdateETA(self, stop, DistanceTo(stop))
 	self.ETA:SetText(eta and L.ETA:format(FormatETA(eta)) or "")
 	-- Arriba, en gris: la ruta elegida y la posición; debajo, la parada
-	if index then
+	if target then
+		self.Route:SetText(L.DESTINATION)
+	elseif index then
 		self.Route:SetText(string.format("%s · %d/%d", (ChosenRoute().name or "?"), index, #Stops()))
 	else
 		self.Route:SetText("") -- tu cadáver: no es de ninguna ruta
@@ -3762,7 +3833,8 @@ end
 -- Se muestra cuando está activada y quedan paradas por alcanzar
 function UpdateCompassShown()
 	if not DB then return end
-	if DB.showCompass and (CorpseStop() or NextStopIndex()) then
+	-- Con un destino elegido (modo TomTom) se muestra aunque esté desactivada
+	if (DB.showCompass and (CorpseStop() or NextStopIndex())) or Destination() then
 		CreateCompass().wait = 0
 		compass:Show()
 	elseif compass then
