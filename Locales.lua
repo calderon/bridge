@@ -84,6 +84,15 @@ local L = {
 	ROUTE_DELETE_CONFIRM_EMPTY = "Delete the route “%s”? It has no stops.",
 	ROUTE_DELETED = "Route deleted: %s",
 	MANAGER_HINT = "Click: show on the map · Drag: reorder, or onto a route to move it (Shift: copy) · Right-click: menu",
+	SELECT_START = "Select",
+	SELECT_DONE = "Done",
+	SELECT_HINT = "Click: mark or unmark · Shift+click: also everything in between · Esc: leave selection",
+	SELECT_ALL_TIP = "Mark or unmark all (when searching, only what matches)",
+	SELECT_DELETE = "Delete selected (%d)",
+	SELECT_CONFIRM_ROUTES = "Delete %d routes with their %d stops?",
+	SELECT_CONFIRM_STOPS = "Delete %d stops?",
+	SELECT_CONFIRM_BOTH = "Delete %d routes (with their %d stops) and %d more stops?",
+	SELECT_DELETED = "Deleted: %d routes and %d stops.",
 	MENU_MOVE_TO = "Move to",
 	MENU_COPY_TO = "Copy to",
 
@@ -343,6 +352,15 @@ if locale == "esES" or locale == "esMX" then
 	L.ROUTE_DELETE_CONFIRM_EMPTY = "¿Borrar la ruta «%s»? No tiene paradas."
 	L.ROUTE_DELETED = "Ruta borrada: %s"
 	L.MANAGER_HINT = "Clic: ver en el mapa · Arrastrar: reordenar, o sobre una ruta para moverla (Mayús: copiar) · Clic derecho: menú"
+	L.SELECT_START = "Seleccionar"
+	L.SELECT_DONE = "Terminar"
+	L.SELECT_HINT = "Clic: marcar o desmarcar · Mayús+clic: también todo lo de en medio · Esc: salir de la selección"
+	L.SELECT_ALL_TIP = "Marcar o desmarcar todo (al buscar, solo lo que coincide)"
+	L.SELECT_DELETE = "Borrar seleccionados (%d)"
+	L.SELECT_CONFIRM_ROUTES = "¿Borrar %d rutas con sus %d paradas?"
+	L.SELECT_CONFIRM_STOPS = "¿Borrar %d paradas?"
+	L.SELECT_CONFIRM_BOTH = "¿Borrar %d rutas (con sus %d paradas) y otras %d paradas?"
+	L.SELECT_DELETED = "Borrado: %d rutas y %d paradas."
 	L.MENU_MOVE_TO = "Mover a"
 	L.MENU_COPY_TO = "Copiar a"
 
