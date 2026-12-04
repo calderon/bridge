@@ -1157,64 +1157,305 @@ local function RestartRoute(route)
 	return true
 end
 
--- Ordenar las paradas de una ruta en un circuito corto (Gestionar rutas). Por continente:
--- vecino más cercano y luego 2-opt (deshacer cruces) con un límite de tiempo, para que una
--- ruta grande no congele el juego. Se busca la vuelta cerrada más corta y se empieza por la
--- parada más cercana a ti, hacia el lado de su vecina más próxima (así el tramo largo
--- queda para la vuelta). Primero tu continente; luego los demás, y al final las paradas sin
--- posición, en su orden. Tu cadáver no se mueve. El recorrido empieza de nuevo.
-local SortRoute, SortableStopCount
+-- (Sorting.Sort, Sorting.Count, Sorting.Busy: en una tabla por el límite de 200 locales)
+local Sorting = {}
 do
-	local function Dist(a, b)
-		local dx, dy = a.wx - b.wx, a.wy - b.wy
-		return math.sqrt(dx * dx + dy * dy)
-	end
+	-- Ordenar las paradas de una ruta en un circuito corto (Gestionar rutas, rutas de
+	-- GatherMate2). Por continente se busca una vuelta cerrada corta:
+	-- 1. Vecinos: cada parada solo se compara con sus K más cercanas (rejilla), así el
+	--    coste no se dispara con cientos o miles de paradas.
+	-- 2. Vuelta inicial por vecino más cercano.
+	-- 3. Mejoras locales hasta que no haya ninguna (o se acabe el tiempo): 2-opt (deshacer
+	--    cruces) y Or-opt (mover trocitos de 1 a 3 paradas a otro sitio de la vuelta).
+	-- Se empieza por la parada más cercana a ti, hacia el lado de su vecina más próxima. Primero
+	-- tu continente; luego los demás, y al final las paradas sin posición. Tu cadáver no se mueve.
+	-- El trabajo va en una corrutina: unos milisegundos por fotograma, para no congelar el juego.
+	-- Las rutas pequeñas terminan en el primer trozo (al momento).
+	local K = 10            -- vecinos por parada
+	local FIRST_MS = 30     -- primer trozo, en el mismo clic
+	local SLICE_MS = 8      -- trozo por fotograma después
+	local MAX_MS = 5000     -- trabajo máximo por ruta: luego se queda con lo que tenga
+	local EPS = 0.01
 
 	local function Now()
 		return debugprofilestop and debugprofilestop() or GetTime() * 1000
 	end
 
-	local BUDGET_MS = 150 -- tiempo máximo del 2-opt por continente
+	-- Reparto del tiempo (una sola ordenación trabaja a la vez)
+	local sliceEnd, sliceStart, used, ticks = 0, 0, 0, 0
+	local function OutOfTime() return used + (Now() - sliceStart) > MAX_MS end
+	local function Tick()
+		ticks = ticks + 1
+		if ticks % 64 ~= 0 then return end
+		if Now() > sliceEnd then coroutine.yield() end
+	end
 
+	-- Vecinos de cada punto, de más cerca a más lejos, con una rejilla
+	local function Neighbors(xs, ys, n)
+		local minx, maxx, miny, maxy = xs[1], xs[1], ys[1], ys[1]
+		for i = 2, n do
+			if xs[i] < minx then minx = xs[i] elseif xs[i] > maxx then maxx = xs[i] end
+			if ys[i] < miny then miny = ys[i] elseif ys[i] > maxy then maxy = ys[i] end
+		end
+		local w, h = math.max(maxx - minx, 1), math.max(maxy - miny, 1)
+		local size = math.max(math.sqrt(w * h * 2 / n), 1) -- unas dos paradas por celda
+		local cols = math.floor(w / size) + 1
+		local rows = math.floor(h / size) + 1
+		local grid, cx, cy = {}, {}, {}
+		for i = 1, n do
+			local gx, gy = math.floor((xs[i] - minx) / size), math.floor((ys[i] - miny) / size)
+			cx[i], cy[i] = gx, gy
+			local key = gy * cols + gx
+			local cell = grid[key]
+			if not cell then cell = {} grid[key] = cell end
+			cell[#cell + 1] = i
+		end
+		local k = math.min(K, n - 1)
+		local nb = {}
+		for i = 1, n do
+			local best, bestD = {}, {}
+			local function Consider(j)
+				if j == i then return end
+				local dx, dy = xs[i] - xs[j], ys[i] - ys[j]
+				local d = dx * dx + dy * dy
+				local m = #best
+				if m == k and d >= bestD[m] then return end
+				if m < k then m = m + 1 end
+				local p = m
+				while p > 1 and bestD[p - 1] > d do
+					best[p], bestD[p] = best[p - 1], bestD[p - 1]
+					p = p - 1
+				end
+				best[p], bestD[p] = j, d
+			end
+			local r, maxR = 0, math.max(cols, rows)
+			while r <= maxR do
+				for gy = cy[i] - r, cy[i] + r do
+					if gy >= 0 and gy < rows then
+						local edge = (gy == cy[i] - r or gy == cy[i] + r)
+						local step = edge and 1 or 2 * r
+						local gx = cx[i] - r
+						while gx <= cx[i] + r do
+							if gx >= 0 and gx < cols then
+								local cell = grid[gy * cols + gx]
+								if cell then for _, j in ipairs(cell) do Consider(j) end end
+							end
+							if step == 0 then break end
+							gx = gx + step
+						end
+					end
+				end
+				-- Lo que quede fuera del anillo r está al menos a r celdas
+				if #best == k and bestD[k] <= (r * size) ^ 2 then break end
+				r = r + 1
+			end
+			nb[i] = best
+			Tick()
+		end
+		return nb
+	end
+
+	-- Vuelta cerrada corta por los puntos (xs, ys); devuelve los índices en orden
+	local function Solve(xs, ys, n)
+		local function D(a, b)
+			local dx, dy = xs[a] - xs[b], ys[a] - ys[b]
+			return math.sqrt(dx * dx + dy * dy)
+		end
+		if n <= 3 then
+			local t = {}
+			for i = 1, n do t[i] = i end
+			return t
+		end
+		local nb = Neighbors(xs, ys, n)
+		-- Vecino más cercano: primero entre sus vecinos; si ya están todos, el más cercano de los que quedan
+		local tour, used = { 1 }, { [1] = true }
+		local left, where = {}, {}
+		for i = 2, n do left[#left + 1] = i; where[i] = #left end
+		local function Take(j)
+			used[j] = true
+			local p, last = where[j], left[#left]
+			left[p], where[last] = last, p
+			left[#left] = nil
+		end
+		local cur = 1
+		for step = 2, n do
+			local nextI
+			for _, j in ipairs(nb[cur]) do
+				if not used[j] then nextI = j break end
+			end
+			if not nextI then
+				local bd
+				for _, j in ipairs(left) do
+					local d = D(cur, j)
+					if not bd or d < bd then nextI, bd = j, d end
+				end
+				Tick()
+			end
+			Take(nextI)
+			tour[step] = nextI
+			cur = nextI
+		end
+
+		local pos = {}
+		for p, c in ipairs(tour) do pos[c] = p end
+		local function At(p) return tour[(p - 1) % n + 1] end
+		local function Succ(c) return At(pos[c] + 1) end
+		local function Pred(c) return At(pos[c] - 1) end
+		-- Dar la vuelta al tramo de la posición i a la j (hacia delante, puede dar la vuelta
+		-- al final); si es más de media vuelta, se invierte el resto (misma vuelta)
+		local function Reverse(i, j)
+			local len = (j - i) % n + 1
+			if len * 2 > n then
+				i, j = j + 1, i - 1
+				len = n - len
+			end
+			for _ = 1, math.floor(len / 2) do
+				local pi, pj = (i - 1) % n + 1, (j - 1) % n + 1
+				local a, b = tour[pi], tour[pj]
+				tour[pi], tour[pj] = b, a
+				pos[b], pos[a] = pi, pj
+				i, j = i + 1, j - 1
+			end
+		end
+
+		-- 2-opt desde a: cambiar sus dos aristas por otras más cortas hacia un vecino
+		local function TwoOpt(a)
+			local b, p = Succ(a), Pred(a)
+			local dab, dpa = D(a, b), D(p, a)
+			for _, c in ipairs(nb[a]) do
+				local dac = D(a, c)
+				if dac >= dab and dac >= dpa then break end
+				if dac < dab then
+					local d = Succ(c)
+					if c ~= b and d ~= a and dab + D(c, d) - dac - D(b, d) > EPS then
+						Reverse(pos[a] + 1, pos[c])
+						return a, b, c, d
+					end
+				end
+				if dac < dpa then
+					local e = Pred(c)
+					if c ~= p and e ~= a and dpa + D(e, c) - dac - D(p, e) > EPS then
+						Reverse(pos[c], pos[a] - 1)
+						return a, p, c, e
+					end
+				end
+			end
+		end
+
+		-- Or-opt: el trozo de 1 a 3 paradas que empieza en a, a otro sitio (también al revés)
+		local function OrOpt(a)
+			for len = 1, 3 do
+				if len >= n - 2 then return end
+				local i = pos[a]
+				local s1, s2 = a, At(i + len - 1)
+				local p, nx = At(i - 1), At(i + len)
+				local gain = D(p, s1) + D(s2, nx) - D(p, nx)
+				if gain > EPS then
+					local function InSeg(c) return (pos[c] - i) % n < len end
+					for _, ends in ipairs({ s1, s2 }) do
+						for _, c in ipairs(nb[ends]) do
+							if D(ends, c) >= gain then break end
+							if not InSeg(c) then
+								for _, side in ipairs({ 1, -1 }) do
+									local u, v
+									if side == 1 then u, v = c, Succ(c) else u, v = Pred(c), c end
+									if not InSeg(u) and not InSeg(v) then
+										local duv = D(u, v)
+										local fwd = D(u, s1) + D(s2, v) - duv
+										local rev = D(u, s2) + D(s1, v) - duv
+										local reversed = rev < fwd
+										if gain - math.min(fwd, rev) > EPS then
+											-- Rehacer la vuelta: el resto en orden, con el trozo tras u
+											local seg = {}
+											for q = 0, len - 1 do seg[q + 1] = At(i + q) end
+											local new = {}
+											local start = pos[nx]
+											for q = 0, n - len - 1 do
+												local city = At(start + q)
+												new[#new + 1] = city
+												if city == u then
+													if reversed then
+														for r = len, 1, -1 do new[#new + 1] = seg[r] end
+													else
+														for r = 1, len do new[#new + 1] = seg[r] end
+													end
+												end
+											end
+											for q = 1, n do tour[q] = new[q]; pos[new[q]] = q end
+											return p, nx, u, v, s1, s2
+										end
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+
+		-- Mejoras con una cola de paradas "por revisar"
+		local queue, inQueue = {}, {}
+		for q = n, 1, -1 do queue[#queue + 1] = tour[q]; inQueue[tour[q]] = true end
+		local function Push(...)
+			for q = 1, select("#", ...) do
+				local c = select(q, ...)
+				if c and not inQueue[c] then queue[#queue + 1] = c; inQueue[c] = true end
+			end
+		end
+		-- Pasada completa de 2-opt (todos los tramos contra todos): encuentra los cruces entre
+		-- grupos de paradas lejanos, que no están entre los vecinos. Mete en la cola lo que cambia.
+		local function FullPass()
+			local improved = false
+			for i = 1, n - 2 do
+				local a, b = tour[i], tour[i + 1]
+				local dab = D(a, b)
+				for j = i + 2, (i == 1) and (n - 1) or n do
+					local c, d = tour[j], tour[j % n + 1]
+					if dab + D(c, d) - D(a, c) - D(b, d) > EPS then
+						local lo, hi = i + 1, j
+						while lo < hi do
+							local x, y = tour[lo], tour[hi]
+							tour[lo], tour[hi] = y, x
+							pos[y], pos[x] = lo, hi
+							lo, hi = lo + 1, hi - 1
+						end
+						Push(a, b, c, d)
+						improved = true
+						b = tour[i + 1]
+						dab = D(a, b)
+					end
+					Tick()
+				end
+				if OutOfTime() then break end
+			end
+			return improved
+		end
+
+		repeat
+			while #queue > 0 and not OutOfTime() do
+				local a = table.remove(queue)
+				inQueue[a] = nil
+				local r = { TwoOpt(a) }
+				if #r == 0 then r = { OrOpt(a) } end
+				if #r > 0 then Push(a, unpack(r)) end
+				Tick()
+			end
+		until OutOfTime() or not FullPass()
+		return tour
+	end
+
+	-- Vuelta de las paradas 'list', empezando por la más cercana a (px, py)
 	local function Tour(list, px, py)
 		local n = #list
 		if n < 2 then return list end
-		-- Vecino más cercano, empezando por la primera
-		local tour, used = { list[1] }, { [1] = true }
-		for k = 2, n do
-			local last, bi, bd = tour[k - 1]
-			for i = 1, n do
-				if not used[i] then
-					local d = Dist(last, list[i])
-					if not bd or d < bd then bi, bd = i, d end
-				end
-			end
-			used[bi] = true
-			tour[k] = list[bi]
-		end
-		-- 2-opt sobre la vuelta cerrada: si dos tramos se cruzan, se da la vuelta al trozo
-		if n >= 4 then
-			local deadline = Now() + BUDGET_MS
-			local improved = true
-			while improved and Now() < deadline do
-				improved = false
-				for i = 1, n - 2 do
-					local a, b = tour[i], tour[i + 1]
-					for j = i + 2, (i == 1) and (n - 1) or n do
-						local c, d = tour[j], tour[j % n + 1]
-						if Dist(a, c) + Dist(b, d) < Dist(a, b) + Dist(c, d) - 0.01 then
-							local lo, hi = i + 1, j
-							while lo < hi do
-								tour[lo], tour[hi] = tour[hi], tour[lo]
-								lo, hi = lo + 1, hi - 1
-							end
-							b = tour[i + 1]
-							improved = true
-						end
-					end
-					if Now() > deadline then break end
-				end
-			end
+		local xs, ys = {}, {}
+		for i, st in ipairs(list) do xs[i], ys[i] = st.wx, st.wy end
+		local order = Solve(xs, ys, n)
+		local tour = {}
+		for i, idx in ipairs(order) do tour[i] = list[idx] end
+		local function Dist(a, b)
+			local dx, dy = a.wx - b.wx, a.wy - b.wy
+			return math.sqrt(dx * dx + dy * dy)
 		end
 		-- Empezar por la más cercana a ti (sin saberlo, por la primera de la vuelta)
 		local s = 1
@@ -1236,7 +1477,7 @@ do
 	end
 
 	-- Paradas con posición (sin tu cadáver): ordenar necesita al menos dos
-	function SortableStopCount(route)
+	function Sorting.Count(route)
 		local n = 0
 		for _, st in ipairs(route.stops) do
 			if not st.corpse and st.cont and st.wx and st.wy then n = n + 1 end
@@ -1244,11 +1485,13 @@ do
 		return n
 	end
 
-	-- quiet: sin mensaje en el chat (al crear muchas rutas de golpe se avisa una vez)
-	function SortRoute(route, quiet)
-		if not route then return end
+	-- La ordenación en sí (dentro de la corrutina)
+	local function DoSort(job)
+		local route = job.route
+		local snapshot = {}
+		for i, st in ipairs(route.stops) do snapshot[i] = st end
 		local corpses, groups, conts, loose = {}, {}, {}, {}
-		for _, st in ipairs(route.stops) do
+		for _, st in ipairs(snapshot) do
 			if st.corpse then
 				table.insert(corpses, st)
 			elseif st.cont and st.wx and st.wy then
@@ -1274,26 +1517,83 @@ do
 				break
 			end
 		end
-		local stops = route.stops
-		wipe(stops)
-		for _, st in ipairs(corpses) do table.insert(stops, st) end
+		local sorted = {}
+		for _, st in ipairs(corpses) do table.insert(sorted, st) end
 		for _, cont in ipairs(conts) do
 			local mine = cont == here and px
 			for _, st in ipairs(Tour(groups[cont], mine and px, mine and py)) do
-				st.reached = nil
-				table.insert(stops, st)
+				table.insert(sorted, st)
 			end
 		end
-		for _, st in ipairs(loose) do
-			st.reached = nil
+		for _, st in ipairs(loose) do table.insert(sorted, st) end
+		-- Si la ruta ha cambiado mientras se ordenaba, se deja como está
+		local changed = #route.stops ~= #snapshot
+		if not changed then
+			for i, st in ipairs(route.stops) do
+				if st ~= snapshot[i] then changed = true break end
+			end
+		end
+		if changed then
+			Print(L.ROUTE_SORT_CHANGED:format(route.name or "?"))
+			return
+		end
+		local stops = route.stops
+		wipe(stops)
+		for _, st in ipairs(sorted) do
+			if not st.corpse then st.reached = nil end
 			table.insert(stops, st)
 		end
 		local active = IsChosenRoute(route)
 		if active then RebuildRoute() end
 		RefreshPins()
 		if active then Fire("STOPS_REORDERED") end
-		if not quiet then Print(L.ROUTE_SORTED:format(route.name or "?")) end
+		if not job.quiet then Print(L.ROUTE_SORTED:format(route.name or "?")) end
+		job.ok = true
+	end
+
+	-- Cola de ordenaciones: una cada vez, a trozos
+	local jobs, sorting = {}, {}
+	local runner = CreateFrame("Frame")
+	runner:Hide()
+
+	local function Run(job, ms)
+		sliceStart, used, ticks = Now(), job.used or 0, 0
+		sliceEnd = sliceStart + ms
+		local ok, err = coroutine.resume(job.co)
+		job.used = used + (Now() - sliceStart)
+		used = job.used
+		if not ok then
+			Print(L.ERROR:format(tostring(err)))
+		end
+		if coroutine.status(job.co) ~= "dead" then return false end
+		sorting[job.route] = nil
+		if job.onDone then job.onDone(job.ok) end
+		if managerFrame and managerFrame:IsShown() then managerFrame:Refresh() end
 		return true
+	end
+
+	runner:SetScript("OnUpdate", function(self)
+		local job = jobs[1]
+		if not job then self:Hide() return end
+		if Run(job, SLICE_MS) then table.remove(jobs, 1) end
+	end)
+
+	function Sorting.Busy(route)
+		return route and sorting[route] and true or false
+	end
+
+	-- quiet: sin mensajes en el chat (al crear muchas rutas de golpe se avisa una vez).
+	-- onDone(ok): al terminar. Devuelve true si ya está ordenada, "pending" si sigue en segundo plano.
+	function Sorting.Sort(route, quiet, onDone)
+		if not route or sorting[route] then return end
+		local job = { route = route, quiet = quiet, onDone = onDone }
+		job.co = coroutine.create(function() DoSort(job) end)
+		sorting[route] = true
+		if #jobs == 0 and Run(job, FIRST_MS) then return true end
+		if not quiet then Print(L.ROUTE_SORTING:format(route.name or "?")) end
+		table.insert(jobs, job)
+		runner:Show()
+		return "pending"
 	end
 end
 
@@ -1838,7 +2138,11 @@ do
 	local function CreateRoutes(zones)
 		local gm = GatherMateAddon()
 		if not gm then return nil end
-		local first, routes, stops = nil, 0, 0
+		local first, routes, stops, pending = nil, 0, 0, 0
+		local function Sorted()
+			pending = pending - 1
+			if pending == 0 then Print(L.GM_SORTED) end
+		end
 		for _, z in ipairs(zones or {}) do
 			local wanted = {}
 			for _, t in ipairs(z.types) do
@@ -1873,7 +2177,9 @@ do
 				end)
 			end
 			if route then
-				SortRoute(route, true)
+				-- Las grandes se ordenan en segundo plano; al terminar todas, se avisa
+				pending = pending + 1
+				if Sorting.Sort(route, true, Sorted) == true then pending = pending - 1 end
 				routes = routes + 1
 				first = first or route
 			end
@@ -3235,7 +3541,8 @@ local function CreateManagerRow(f, slot)
 	function row:Layout(hasDesc)
 		self.Name:ClearAllPoints()
 		self.Zone:ClearAllPoints()
-		self.Name:SetPoint("TOPLEFT", self, "TOPLEFT", 40, hasDesc and -5 or -10)
+		-- El número crece con las rutas largas (100, 1000…): el nombre se aparta lo justo
+		self.Name:SetPoint("TOPLEFT", self, "TOPLEFT", 24 + (self.numWidth or 16), hasDesc and -5 or -10)
 		self.Name:SetPoint("RIGHT", self, "RIGHT", -46, 0)
 		self.Zone:SetPoint("TOPLEFT", hasDesc and self.Desc or self.Name, "BOTTOMLEFT", 0, -2)
 		self.Zone:SetPoint("RIGHT", self, "RIGHT", -46, 0)
@@ -3586,7 +3893,7 @@ local function CreateManager()
 		local text = L.ROUTE_SORT_CONFIRM:format(route.name or "?")
 		if HasReached(route) then text = text .. "\n" .. L.ROUTE_SORT_RESTARTS end
 		Confirm(text, L.ROUTE_SORT_YES, function()
-			SortRoute(route)
+			Sorting.Sort(route)
 			f:Refresh()
 		end, self)
 	end)
@@ -3860,7 +4167,7 @@ local function CreateManager()
 		self.RestartRoute:SetShown(not nothing)
 		SetButtonEnabled(self.RestartRoute, HasReached(route))
 		self.SortRoute:SetShown(not nothing)
-		SetButtonEnabled(self.SortRoute, SortableStopCount(route) >= 2)
+		SetButtonEnabled(self.SortRoute, Sorting.Count(route) >= 2 and not Sorting.Busy(route))
 		self.DeleteRoute:SetShown(not nothing and not current)
 		self.ClearRoute:SetShown(not nothing and current)
 		SetButtonEnabled(self.ClearRoute, TemporaryStopCount() > 0)
@@ -3891,11 +4198,15 @@ local function CreateManager()
 		self.Circular:SetChecked(route.circular == true)
 		-- Todas las paradas de la ruta, en su orden; las que coinciden, resaltadas
 		local shown = 0
+		-- Ancho del número: 16 hasta 99 paradas; con más cifras, unos 6 píxeles por cifra
+		local numWidth = math.max(16, #tostring(#stops) * 6 + 2)
 		for i, st in ipairs(stops) do
 			shown = shown + 1
 			local row = self.rows[shown] or CreateManagerRow(self, shown)
 			self.rows[shown] = row
 			row.index, row.stop = i, st
+			row.numWidth = numWidth
+			row.Num:SetWidth(numWidth)
 			row.Num:SetText(i)
 			row.Name:SetText(st.name or "?")
 			local match = self.filtering and StopMatches(st, filter)
