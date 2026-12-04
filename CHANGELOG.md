@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.2.0](https://github.com/calderon/bridge/compare/v3.1.0...v3.2.0) (2026-12-04)
+
+
+### Features
+
+* choose GatherMate2 zones and node types for new routes ([372ebc1](https://github.com/calderon/bridge/commit/372ebc19051cba85ed069e0bc99e7eb21154abed)), closes [#149](https://github.com/calderon/bridge/issues/149)
+* choose the key for adding stops on the map ([ac1dc43](https://github.com/calderon/bridge/commit/ac1dc430a620d5a62ba2f494ff854c07b9944685)), closes [#159](https://github.com/calderon/bridge/issues/159)
+* create farming routes from your GatherMate2 nodes ([4b5a6e1](https://github.com/calderon/bridge/commit/4b5a6e1251850226e89968ded10c08f4b6890af0)), closes [#149](https://github.com/calderon/bridge/issues/149)
+* select several routes or stops and delete them at once ([d12c088](https://github.com/calderon/bridge/commit/d12c088ca2d9a2edc4ab58cade2731ab191d2b4b)), closes [#164](https://github.com/calderon/bridge/issues/164)
+* sort a route's stops into a short circuit ([24fe66f](https://github.com/calderon/bridge/commit/24fe66f2285c05b1d9405999327dc7ca47a75f66)), closes [#150](https://github.com/calderon/bridge/issues/150)
+* sort big routes into a shorter circuit without freezing the game ([c56e609](https://github.com/calderon/bridge/commit/c56e6097389cd3b6de93cf9dd4e0a0a33894994e)), closes [#162](https://github.com/calderon/bridge/issues/162)
+* walk circular routes in laps ([f4c35df](https://github.com/calderon/bridge/commit/f4c35df375b7da23ec3d7e6d7b5721dc272bcb9d)), closes [#151](https://github.com/calderon/bridge/issues/151)
+
 ## [3.1.0](https://github.com/calderon/bridge/compare/v3.0.0...v3.1.0) (2026-12-04)
 
 
