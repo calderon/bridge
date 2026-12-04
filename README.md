@@ -168,9 +168,10 @@ Bridge works on its own, but it gets along with these addons:
 * **MapScout**: your saved routes and their stops show up in its search on the world map (search `@bridge` to see only them). Each stop says its route and number (e.g. Herbalism · 3/12), and each route can be found by its name. You can turn them off in MapScout's options.
   * With MapScout's results list open, hovering a stop (on the map or in Manage routes) lights up its result in the list and on the map: the stop's own result or, if it isn't listed, what is on that spot (a mailbox, a vein). Needs MapScout 1.1 or later.
   * The other way round: hovering a MapScout result lights up the stops of the route chosen on the map that are on that spot, on the map and the minimap. A Bridge result lights its own stop (or every stop of a route); a vein or an herb lights the stops on any of its points.
-  * Right-click a MapScout result (for a vein, an herb or a creature, its nearest point to you):
+  * Right-click a MapScout result:
     * **Set route**, as Questie's: the Temporary route keeps only that place (your corpse stays) and is chosen on the map.
     * **Add to route** ▸ one of your saved routes: the place is added as a stop at the end of that route, with the result's name.
+    * On a vein or an herb (its row that groups every point): **Create farming route** makes a new saved route with every point, circular and sorted into a short circuit, named after the result and its zone, and chooses it on the map (a big one once it is sorted). Set route and Add to route are on each of its points instead.
 * **Questie**: right-click a quest in the tracker (or one of its objectives):
   * **Set route**: leaves the nearest objective as the only stop of the Temporary route and chooses it on the map.
   * **Add as stop**: adds the nearest objective at the end of the route chosen on the map.
@@ -377,9 +378,10 @@ Bridge funciona solo, pero se lleva bien con estos addons:
 * **MapScout**: tus rutas guardadas y sus paradas salen en su búsqueda del mapa del mundo (busca `@bridge` para ver solo las tuyas). Cada parada dice su ruta y su número (p. ej. Herboristería · 3/12), y cada ruta se encuentra por su nombre. Se pueden desactivar en las opciones de MapScout.
   * Con la lista de resultados de MapScout abierta, pasar el ratón por una parada (en el mapa o en Gestionar rutas) resalta su resultado en la lista y en el mapa: el de la propia parada o, si no sale, lo que haya en ese sitio (un buzón, una veta). Necesita MapScout 1.1 o posterior.
   * Y al revés: pasar el ratón por un resultado de MapScout enciende las paradas de la ruta elegida en el mapa que están en ese sitio, en el mapa y el minimapa. Un resultado de Bridge enciende su propia parada (o todas las de una ruta); una veta o una hierba, las paradas que estén en cualquiera de sus puntos.
-  * Clic derecho en un resultado de MapScout (en una veta, una hierba o una criatura, su punto más cercano a ti):
+  * Clic derecho en un resultado de MapScout:
     * **Establecer ruta**, como el de Questie: la Ruta temporal se queda solo con ese sitio (tu cadáver se queda) y se elige en el mapa.
     * **Añadir a ruta** ▸ una de tus rutas guardadas: el sitio se añade como parada al final de esa ruta, con el nombre del resultado.
+    * En una veta o una hierba (su fila que agrupa todos los puntos): **Crear ruta de farmeo** crea una ruta guardada nueva con todos sus puntos, circular y ordenada en circuito corto, con el nombre del resultado y su zona, y la elige en el mapa (una grande, al terminar de ordenarse). Establecer ruta y Añadir a ruta están en cada uno de sus puntos.
 * **Questie**: haz clic derecho en una misión del rastreador (o en uno de sus objetivos):
   * **Establecer ruta**: deja el objetivo más cercano como única parada de la Ruta temporal y la elige en el mapa.
   * **Añadir como parada**: añade el objetivo más cercano al final de la ruta elegida en el mapa.

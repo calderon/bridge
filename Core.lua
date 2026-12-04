@@ -5864,9 +5864,22 @@ do
 	--   sitio (tu cadáver se queda) y se elige en el mapa.
 	-- * "Añadir a ruta ▸": una entrada por ruta guardada; la parada va al final de esa
 	--   ruta, con el nombre del resultado. Sin rutas guardadas no sale.
-	-- Una veta o una hierba (spots) o una criatura (areas) están en muchos puntos: su
-	-- punto propio es uno cualquiera, así que se usa el más cercano a ti (el de la
-	-- distancia que enseña MapScout). En otro continente, su punto propio.
+	-- Un resultado con varios puntos (una veta o una hierba: spots; una criatura con
+	-- varias zonas: areas) es un grupo en la lista de MapScout: estas dos van en cada uno
+	-- de sus puntos, no en el grupo. En el grupo de una veta o una hierba va "Crear ruta
+	-- de farmeo" (más abajo).
+	-- Con un solo punto o zona, su punto más cercano a ti (en otro continente, el suyo).
+	function MapScoutLink.PointCount(result)
+		if type(result.spots) == "table" then
+			local n = 0
+			for _, list in ipairs(result.spots) do
+				n = n + math.floor(#(type(list.points) == "table" and list.points or {}) / 2)
+			end
+			return n
+		end
+		return type(result.areas) == "table" and #result.areas or 1
+	end
+
 	local function PlaceOf(result)
 		local lists = type(result.spots) == "table" and result.spots or type(result.areas) == "table" and result.areas
 		local px, py, _, instance = UnitPosition("player")
@@ -5888,13 +5901,62 @@ do
 	end
 
 	local function IsPlace(result)
-		if result.provider == "bridge" then return false end
+		if result.provider == "bridge" or MapScoutLink.PointCount(result) > 1 then return false end
 		local mapID, x, y = PlaceOf(result)
 		return mapID ~= nil and x ~= nil and y ~= nil
 	end
 
+	-- "Crear ruta de farmeo" en el grupo de una veta o una hierba: una ruta guardada
+	-- nueva, circular, con todos sus puntos, ordenada en circuito corto (en segundo plano
+	-- si es grande), como las de GatherMate2, y elegida en el mapa. Su nombre: el del
+	-- resultado y la zona.
+	function MapScoutLink.CreateFarmingRoute(result)
+		local route, count = nil, 0
+		for _, list in ipairs(result.spots or {}) do
+			local p = type(list.points) == "table" and list.points or {}
+			for i = 1, #p - 1, 2 do
+				local zMap, zx, zy, zoneName = ToZone(list.mapID, p[i], p[i + 1])
+				if zMap then
+					if not route then
+						route = NewRoute(UniqueRouteName(string.format("%s (%s)", result.name or "?", zoneName)))
+						route.circular = true
+					end
+					local cont, wx, wy = ToWorld(zMap, zx, zy)
+					table.insert(route.stops, {
+						id = NewStopId(), name = result.name, zone = zoneName, mapID = zMap, x = zx, y = zy,
+						cont = cont, wx = wx, wy = wy, source = "MapScout",
+						line = string.format("/way %s %.1f %.1f %s", zoneName, zx * 100, zy * 100, result.name or "?"),
+					})
+					count = count + 1
+				end
+			end
+		end
+		if not route then return end
+		-- Se elige en el mapa ya ordenada (una grande se ordena en segundo plano: se elige
+		-- al terminar), para que los números y EasyFind GPS la reciban en su orden
+		local sorted = Sorting.Sort(route, true, function()
+			ChooseRoute(route)
+			Print(L.MAPSCOUT_FARM_SORTED:format(route.name))
+		end)
+		if sorted == true then
+			ChooseRoute(route)
+			Print(L.MAPSCOUT_FARM_CREATED:format(route.name, count))
+		else
+			RefreshPins()
+			Print(L.MAPSCOUT_FARM_SORTING:format(route.name, count))
+		end
+	end
+
 	local function RouteActions(api)
 		if type(api.RegisterResultAction) ~= "function" then return end
+		pcall(api.RegisterResultAction, "bridge-farming-route", {
+			text = L.MAPSCOUT_FARM_ROUTE,
+			order = 30,
+			IsAvailable = function(result)
+				return result.provider ~= "bridge" and type(result.spots) == "table" and MapScoutLink.PointCount(result) > 1
+			end,
+			Run = MapScoutLink.CreateFarmingRoute,
+		})
 		pcall(api.RegisterResultAction, "bridge-set-route", {
 			text = L.MAPSCOUT_SET_ROUTE,
 			order = 10,
