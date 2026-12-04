@@ -5335,7 +5335,8 @@ do
 			hideOnEscape = true,
 			preferredIndex = 3,
 		}
-		StaticPopup_Show("BRIDGE_SHARED_STOP", who, string.format("%s (%s)", name, info.name), nil,
+		local label = name == info.name and name or string.format("%s (%s)", name, info.name)
+		StaticPopup_Show("BRIDGE_SHARED_STOP", who, label,
 			{ mapID = mapID, x = x, y = y, name = name, who = who })
 	end
 
