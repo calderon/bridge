@@ -1101,6 +1101,145 @@ local function RestartRoute(route)
 	return true
 end
 
+-- Ordenar las paradas de una ruta en un circuito corto (Gestionar rutas). Por continente:
+-- vecino más cercano y luego 2-opt (deshacer cruces) con un límite de tiempo, para que una
+-- ruta grande no congele el juego. Se busca la vuelta cerrada más corta y se empieza por la
+-- parada más cercana a ti, hacia el lado de su vecina más próxima (así el tramo largo
+-- queda para la vuelta). Primero tu continente; luego los demás, y al final las paradas sin
+-- posición, en su orden. Tu cadáver no se mueve. El recorrido empieza de nuevo.
+local SortRoute, SortableStopCount
+do
+	local function Dist(a, b)
+		local dx, dy = a.wx - b.wx, a.wy - b.wy
+		return math.sqrt(dx * dx + dy * dy)
+	end
+
+	local function Now()
+		return debugprofilestop and debugprofilestop() or GetTime() * 1000
+	end
+
+	local BUDGET_MS = 150 -- tiempo máximo del 2-opt por continente
+
+	local function Tour(list, px, py)
+		local n = #list
+		if n < 2 then return list end
+		-- Vecino más cercano, empezando por la primera
+		local tour, used = { list[1] }, { [1] = true }
+		for k = 2, n do
+			local last, bi, bd = tour[k - 1]
+			for i = 1, n do
+				if not used[i] then
+					local d = Dist(last, list[i])
+					if not bd or d < bd then bi, bd = i, d end
+				end
+			end
+			used[bi] = true
+			tour[k] = list[bi]
+		end
+		-- 2-opt sobre la vuelta cerrada: si dos tramos se cruzan, se da la vuelta al trozo
+		if n >= 4 then
+			local deadline = Now() + BUDGET_MS
+			local improved = true
+			while improved and Now() < deadline do
+				improved = false
+				for i = 1, n - 2 do
+					local a, b = tour[i], tour[i + 1]
+					for j = i + 2, (i == 1) and (n - 1) or n do
+						local c, d = tour[j], tour[j % n + 1]
+						if Dist(a, c) + Dist(b, d) < Dist(a, b) + Dist(c, d) - 0.01 then
+							local lo, hi = i + 1, j
+							while lo < hi do
+								tour[lo], tour[hi] = tour[hi], tour[lo]
+								lo, hi = lo + 1, hi - 1
+							end
+							b = tour[i + 1]
+							improved = true
+						end
+					end
+					if Now() > deadline then break end
+				end
+			end
+		end
+		-- Empezar por la más cercana a ti (sin saberlo, por la primera de la vuelta)
+		local s = 1
+		if px then
+			local bd
+			for i, st in ipairs(tour) do
+				local dx, dy = px - st.wx, py - st.wy
+				local d = dx * dx + dy * dy
+				if not bd or d < bd then s, bd = i, d end
+			end
+		end
+		local nextI, prevI = s % n + 1, (s - 2) % n + 1
+		local step = Dist(tour[s], tour[nextI]) <= Dist(tour[s], tour[prevI]) and 1 or -1
+		local result = {}
+		for k = 0, n - 1 do
+			result[k + 1] = tour[(s - 1 + k * step) % n + 1]
+		end
+		return result
+	end
+
+	-- Paradas con posición (sin tu cadáver): ordenar necesita al menos dos
+	function SortableStopCount(route)
+		local n = 0
+		for _, st in ipairs(route.stops) do
+			if not st.corpse and st.cont and st.wx and st.wy then n = n + 1 end
+		end
+		return n
+	end
+
+	function SortRoute(route)
+		if not route then return end
+		local corpses, groups, conts, loose = {}, {}, {}, {}
+		for _, st in ipairs(route.stops) do
+			if st.corpse then
+				table.insert(corpses, st)
+			elseif st.cont and st.wx and st.wy then
+				if not groups[st.cont] then
+					groups[st.cont] = {}
+					table.insert(conts, st.cont)
+				end
+				table.insert(groups[st.cont], st)
+			else
+				table.insert(loose, st)
+			end
+		end
+		-- (UnitPosition devuelve varios valores: no usar "UnitPosition and UnitPosition(...)")
+		local px, py, here
+		if UnitPosition then
+			local x, y, _, instance = UnitPosition("player")
+			px, py, here = x, y, instance
+		end
+		for i, cont in ipairs(conts) do
+			if cont == here and i > 1 then
+				table.remove(conts, i)
+				table.insert(conts, 1, cont)
+				break
+			end
+		end
+		local stops = route.stops
+		wipe(stops)
+		for _, st in ipairs(corpses) do table.insert(stops, st) end
+		for _, cont in ipairs(conts) do
+			local mine = cont == here and px
+			for _, st in ipairs(Tour(groups[cont], mine and px, mine and py)) do
+				st.reached = nil
+				table.insert(stops, st)
+			end
+		end
+		for _, st in ipairs(loose) do
+			st.reached = nil
+			table.insert(stops, st)
+		end
+		local active = IsChosenRoute(route)
+		if active then RebuildRoute() end
+		RefreshPins()
+		if active then Fire("STOPS_REORDERED") end
+		Print(L.ROUTE_SORTED:format(route.name or "?"))
+		return true
+	end
+end
+
 -- Exportar una ruta como texto: "# Bridge: <nombre>" y una línea /way por parada, con el
 -- número de mapa (#mapID) en vez del nombre de la zona, que depende del idioma del juego.
 -- Las descripciones no caben en /way; tu cadáver no se exporta.
@@ -2972,6 +3111,17 @@ local function CreateManager()
 	end)
 	f.RestartRoute:SetPoint("LEFT", f.DuplicateRoute, "RIGHT", 4, 0)
 
+	-- Ordenarla en un circuito corto (pregunta antes: el orden de ahora se pierde)
+	f.SortRoute = IconButton(f, "Interface\\Icons\\Ability_Rogue_Sprint", L.ROUTE_SORT, function(self)
+		local route = f:Route()
+		local text = L.ROUTE_SORT_CONFIRM:format(route.name or "?")
+		if HasReached(route) then text = text .. "\n" .. L.ROUTE_SORT_RESTARTS end
+		Confirm(text, L.ROUTE_SORT_YES, function()
+			SortRoute(route)
+			f:Refresh()
+		end, self)
+	end)
+
 	-- Vaciar la Ruta temporal (pregunta antes; tu cadáver se queda)
 	f.ClearRoute = IconButton(f, "Interface\\Buttons\\UI-GroupLoot-Pass-Up", L.MENU_CLEAR_STOPS, function(self)
 		ConfirmClearTemporary(self, function() f:Refresh() end)
@@ -2995,7 +3145,7 @@ local function CreateManager()
 	f.DeleteRoute:SetPoint("LEFT", f.RestartRoute, "RIGHT", 4, 0)
 
 	-- Los iconos de la ruta, del mismo tamaño que los botones de importar y exportar
-	for _, icon in ipairs({ f.RenameRoute, f.DuplicateRoute, f.ChooseOnMap, f.RestartRoute, f.ClearRoute, f.DeleteRoute }) do
+	for _, icon in ipairs({ f.RenameRoute, f.DuplicateRoute, f.ChooseOnMap, f.RestartRoute, f.SortRoute, f.ClearRoute, f.DeleteRoute }) do
 		icon:SetSize(22, 22)
 	end
 
@@ -3209,8 +3359,8 @@ local function CreateManager()
 		self.RouteName:SetWidth(240)
 		self.RouteName:SetText(nothing and "" or (route.name or "?"))
 		self.RouteName:SetWidth(math.max(1, math.min(math.ceil(self.RouteName:GetStringWidth()) + 2, 240)))
-		-- Iconos junto al nombre: en la Ruta temporal, duplicar, reiniciar y vaciar; en las guardadas,
-		-- renombrar, duplicar, reiniciar y borrar. Se colocan seguidos, sin huecos.
+		-- Iconos junto al nombre: en la Ruta temporal, duplicar, reiniciar, ordenar y vaciar; en las
+		-- guardadas, renombrar, duplicar, reiniciar, ordenar y borrar. Se colocan seguidos, sin huecos.
 		local current = route.quick == true
 		self.RenameRoute:SetShown(not nothing and not current)
 		self.DuplicateRoute:SetShown(not nothing)
@@ -3220,11 +3370,13 @@ local function CreateManager()
 		if SyncMapScout then SyncMapScout() end
 		self.RestartRoute:SetShown(not nothing)
 		SetButtonEnabled(self.RestartRoute, HasReached(route))
+		self.SortRoute:SetShown(not nothing)
+		SetButtonEnabled(self.SortRoute, SortableStopCount(route) >= 2)
 		self.DeleteRoute:SetShown(not nothing and not current)
 		self.ClearRoute:SetShown(not nothing and current)
 		SetButtonEnabled(self.ClearRoute, TemporaryStopCount() > 0)
 		local previous
-		for _, icon in ipairs({ self.RenameRoute, self.DuplicateRoute, self.ChooseOnMap, self.RestartRoute, self.ClearRoute, self.DeleteRoute }) do
+		for _, icon in ipairs({ self.RenameRoute, self.DuplicateRoute, self.ChooseOnMap, self.RestartRoute, self.SortRoute, self.ClearRoute, self.DeleteRoute }) do
 			if icon:IsShown() then
 				icon:ClearAllPoints()
 				if previous then
