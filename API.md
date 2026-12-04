@@ -48,6 +48,7 @@ Una ruta devuelta por la API (versión 2) tiene estos campos:
 | `description` | Descripción, si tiene |
 | `count` | Número de paradas |
 | `shared` | `true` si la ven todos los personajes de la cuenta |
+| `circular` | `true` si es circular: tras la última parada vuelve a empezar por la primera (desde Bridge 3.2) |
 | `selected` | `true` si es la elegida en el mapa (versión 3) |
 | `temporary` | `true` si es la Ruta temporal (versión 3; solo en `GetSelectedRoute()`, `GetRoutes()` no la incluye) |
 | `loaded` | Obsoleto (versión 2): igual que `selected` |
@@ -184,6 +185,7 @@ A route returned by the API (version 2) has these fields:
 | `description` | Description, if any |
 | `count` | Number of stops |
 | `shared` | `true` if all the characters of the account see it |
+| `circular` | `true` if it is circular: after the last stop it starts again from the first one (since Bridge 3.2) |
 | `selected` | `true` if it is the one chosen on the map (version 3) |
 | `temporary` | `true` if it is the Temporary route (version 3; only from `GetSelectedRoute()`, `GetRoutes()` doesn't include it) |
 | `loaded` | Deprecated (version 2): same as `selected` |

@@ -214,6 +214,26 @@ local function Destination()
 	destination = nil
 end
 
+-- Rutas circulares (route.circular): al alcanzar la última parada, ninguna queda alcanzada
+-- y el recorrido sigue por la primera. Devuelve la siguiente parada y true si se ha dado
+-- la vuelta (para el aviso de llegada). En otras rutas, solo la siguiente parada.
+local RebuildRoute -- más abajo
+local function NextAfterArrival()
+	local _, nextStop = NextStopIndex()
+	local route = ChosenRoute()
+	if nextStop or not (route and route.circular) then return nextStop end
+	-- (Con una sola parada no hay vuelta: estás encima y se volvería a alcanzar sin parar)
+	local count = 0
+	for _, st in ipairs(route.stops) do
+		if not st.corpse then count = count + 1 end
+	end
+	if count < 2 then return nil end
+	for _, st in ipairs(route.stops) do st.reached = nil end
+	RebuildRoute()
+	_, nextStop = NextStopIndex()
+	return nextStop, true
+end
+
 -- Como NextStopIndex, pero sin contar tu cadáver (para no poner nada delante de él)
 local function NextWaypointIndex()
 	for i, st in ipairs(Stops()) do
@@ -890,7 +910,7 @@ end
 -- AzerothGPS no permite quitar una sola parada: borramos su ruta y le
 -- volvemos a mandar las que quedan.
 local rebuildPending = false
-local function RebuildRoute()
+function RebuildRoute()
 	if rebuildPending then return end
 	rebuildPending = true
 	-- Pequeña espera: si se quitan varias seguidas, se reconstruye una sola vez
@@ -1061,7 +1081,7 @@ end
 local function DuplicateRoute(route)
 	if not route then return end
 	local copy = NewRoute(UniqueRouteName(L.ROUTE_COPY_NAME:format(route.name or "?")))
-	copy.desc = route.desc
+	copy.desc, copy.circular = route.desc, route.circular
 	for _, st in ipairs(route.stops) do
 		if not st.corpse then
 			local new = {}
@@ -1282,6 +1302,7 @@ end
 -- Las descripciones no caben en /way; tu cadáver no se exporta.
 local function ExportRoute(route)
 	local lines = { "# Bridge: " .. (route.name or "?") }
+	if route.circular then table.insert(lines, "# Circular") end
 	for _, st in ipairs(route.stops) do
 		if not st.corpse and st.mapID then
 			local name = (st.name or ""):gsub("[\r\n]", " ")
@@ -1408,7 +1429,9 @@ do
 			name, desc = L.ROUTE_OF:format(UnitName("player") or "?"), nil
 		end
 		-- Los datos: "nombre<tab>descripción" y una línea por parada
-		local lines = { Clean(name) .. "\t" .. Clean(desc) }
+		-- (Una ruta circular lleva "circular" detrás; las versiones de Bridge que no lo
+		-- conocen lo ven como parte de la descripción)
+		local lines = { Clean(name) .. "\t" .. Clean(desc) .. (route.circular and "\tcircular" or "") }
 		for _, st in ipairs(stops) do
 			table.insert(lines, string.format("%d\t%.4f\t%.4f\t%s\t%s",
 				st.mapID, st.x or 0, st.y or 0, Clean(st.name), Clean(st.desc)))
@@ -1834,7 +1857,10 @@ do
 						local zMap, zx, zy, zoneName
 						if x and y then zMap, zx, zy, zoneName = ToZone(z.mapID, x, y) end
 						if zMap then
-							route = route or NewRoute(UniqueRouteName(z.name))
+							if not route then
+								route = NewRoute(UniqueRouteName(z.name))
+								route.circular = true -- rutas de farmeo: se dan vueltas
+							end
 							local cont, wx, wy = ToWorld(zMap, zx, zy)
 							table.insert(route.stops, {
 								id = NewStopId(), name = name, zone = zoneName, mapID = zMap, x = zx, y = zy,
@@ -2224,6 +2250,9 @@ local function ShowImport(route)
 				-- Ruta guardada nueva (nombre sin repetir) y, en Gestionar rutas, queda elegida
 				local name = CleanName(newName:GetText()) or L.ROUTE_NEW_NAME:format(#AllRoutes())
 				local created = CreateRoute(name)
+				for raw in (eb:GetText() or ""):gmatch("[^\r\n]+") do
+					if raw:match("^%s*#%s*[Cc]ircular%s*$") then created.circular = true break end
+				end
 				ImportWayLines(eb:GetText(), false, created)
 				if managerFrame then
 					managerFrame.selectedRouteId = created.id
@@ -3658,6 +3687,26 @@ local function CreateManager()
 			Confirm(L.ROUTE_UNSHARE_CONFIRM:format(route.name or "?"), L.ROUTE_UNSHARE_YES, function() Apply(false) end, self)
 		end
 	end)
+	-- Al lado: ruta circular (al llegar a la última parada, vuelve a empezar)
+	f.Circular = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+	f.Circular:SetSize(24, 24)
+	f.Circular:SetPoint("LEFT", sharedText, "RIGHT", 24, 0)
+	local circularText = f.Circular.Text or f.Circular.text or f.Circular:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	circularText:ClearAllPoints()
+	circularText:SetPoint("LEFT", f.Circular, "RIGHT", 2, 0)
+	circularText:SetText(L.ROUTE_CIRCULAR)
+	f.Circular:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+		GameTooltip:SetText(L.ROUTE_CIRCULAR_TIP, 1, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	f.Circular:SetScript("OnLeave", GameTooltip_Hide)
+	f.Circular:SetScript("OnClick", function(self)
+		local route = f:Route()
+		route.circular = self:GetChecked() and true or nil
+		Print((route.circular and L.ROUTE_CIRCULAR_ON or L.ROUTE_CIRCULAR_OFF):format(route.name or "?"))
+		f:Refresh()
+	end)
 	local content = CreateFrame("Frame", nil, sf)
 	content:SetSize(456, 1)
 	sf:SetScrollChild(content)
@@ -3838,6 +3887,8 @@ local function CreateManager()
 		SetButtonEnabled(self.Share, shareable)
 		self.Shared:SetShown(not nothing and not current)
 		self.Shared:SetChecked(route.shared == true)
+		self.Circular:SetShown(not nothing and not current)
+		self.Circular:SetChecked(route.circular == true)
 		-- Todas las paradas de la ruta, en su orden; las que coinciden, resaltadas
 		local shown = 0
 		for i, st in ipairs(stops) do
@@ -4178,8 +4229,8 @@ local function HookArrivals()
 			ReachStop(targetIndex)
 			destination = nil
 			RebuildRoute()
-			local _, nextStop = NextStopIndex()
-			if AnnounceArrival then AnnounceArrival(target, nextStop) end
+			local nextStop, lap = NextAfterArrival()
+			if AnnounceArrival then AnnounceArrival(target, nextStop, lap) end
 			RefreshPins()
 			return
 		end
@@ -4194,7 +4245,10 @@ local function HookArrivals()
 					ReachStop(i)
 				end
 			end
-			if last and AnnounceArrival then AnnounceArrival(last, nil) end
+			if last then
+				local nextStop, lap = NextAfterArrival()
+				if AnnounceArrival then AnnounceArrival(last, nextStop, lap) end
+			end
 		elseif info.x and info.y then
 			local best, bestDist
 			for i, s in ipairs(Stops()) do
@@ -4205,8 +4259,8 @@ local function HookArrivals()
 			end
 			if best and bestDist < 60 * 60 then
 				local reached = ReachStop(best)
-				local _, nextStop = NextStopIndex()
-				if AnnounceArrival then AnnounceArrival(reached, nextStop) end
+				local nextStop, lap = NextAfterArrival()
+				if AnnounceArrival then AnnounceArrival(reached, nextStop, lap) end
 			end
 		end
 		RefreshPins()
@@ -4268,10 +4322,11 @@ end
 
 -- Cartel, línea en el chat y sonido (tanto si llega la brújula como AzerothGPS).
 -- La opción "Aviso al llegar" lo quita todo; la parada se quita igualmente.
-function AnnounceArrival(s, nextStop)
+-- lap: en una ruta circular, era la última parada y la vuelta empieza otra vez
+function AnnounceArrival(s, nextStop, lap)
 	if DB.arrivalBanner == false then return end
 	local title = L.ARRIVED:format(s.name or "?")
-	local subtitle = nextStop and L.NEXT_STOP:format(nextStop.name or "?") or L.ROUTE_DONE
+	local subtitle = nextStop and (lap and L.LAP_DONE or L.NEXT_STOP):format(nextStop.name or "?") or L.ROUTE_DONE
 	ShowArrival(title, subtitle)
 	Print(title .. " " .. subtitle)
 	PlaySound((SOUNDKIT and SOUNDKIT.MAP_PING) or 3175)
@@ -4286,9 +4341,9 @@ local function ArriveAt(index)
 		destination = nil -- llegaste al destino: se vuelve a la ruta
 		RebuildRoute()
 	end
+	local nextStop, lap = NextAfterArrival()
 	RefreshPins()
-	local _, nextStop = NextStopIndex()
-	AnnounceArrival(s, nextStop)
+	AnnounceArrival(s, nextStop, lap)
 end
 
 -- Tiempo estimado de llegada: "1:23" o "1:05:30"
@@ -4717,7 +4772,7 @@ do
 
 	local function ParseRoute(data)
 		local header, rest = data:match("^([^\n]*)\n?(.*)$")
-		local name, desc = strsplit("\t", header or "", 2)
+		local name, desc, flags = strsplit("\t", header or "", 3)
 		name = CleanName(name)
 		if not name then return end
 		local stops = {}
@@ -4730,7 +4785,7 @@ do
 			if #stops > 100 then return end
 		end
 		if #stops == 0 then return end
-		return { name = name, desc = CleanName(desc), stops = stops }
+		return { name = name, desc = CleanName(desc), stops = stops, circular = flags == "circular" or nil }
 	end
 
 	local function OnRouteChunk(text, sender)
@@ -4772,7 +4827,7 @@ do
 			end
 		end
 		local route = NewRoute(UniqueRouteName(data.name))
-		route.desc = data.desc
+		route.desc, route.circular = data.desc, data.circular
 		for _, st in ipairs(data.stops) do
 			AddStop(st.mapID, st.x, st.y, st.name, false, false,
 				{ source = data.who, silent = true, route = route, description = st.desc })
@@ -5040,6 +5095,7 @@ do
 		return {
 			id = route.id, name = route.name, description = route.desc, count = count,
 			shared = route.shared and true or false, temporary = route.quick == true,
+			circular = route.circular == true,
 			selected = route == ChosenRoute(), loaded = route == ChosenRoute(),
 		}
 	end
