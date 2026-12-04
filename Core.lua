@@ -590,8 +590,10 @@ end
 ---------------------------------------------------------------------------
 
 local UpdateCompassShown -- más abajo (brújula)
+local SyncMapScout -- más abajo (MapScout)
 local function RefreshPins()
 	if UpdateCompassShown then UpdateCompassShown() end
+	if SyncMapScout then SyncMapScout() end
 	for provider in pairs(providers) do
 		if provider:GetMap() then provider:RefreshAllData() end
 	end
@@ -3215,6 +3217,7 @@ local function CreateManager()
 		self.ChooseOnMap:SetShown(not nothing)
 		SetButtonEnabled(self.ChooseOnMap, ChosenRoute() ~= route)
 		if BridgeRouteSelector then BridgeRouteSelector:Refresh() end -- por si cambió el nombre
+		if SyncMapScout then SyncMapScout() end
 		self.RestartRoute:SetShown(not nothing)
 		SetButtonEnabled(self.RestartRoute, HasReached(route))
 		self.DeleteRoute:SetShown(not nothing and not current)
@@ -4237,6 +4240,84 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- MapScout: tus rutas y paradas en su búsqueda (proveedor "bridge", @bridge). Un
+-- resultado por ruta (en su primera parada) y otro por parada, de todas las rutas; tu
+-- cadáver no. MapScout se encarga de buscar, ordenar y mostrar. Si MapScout cambia o
+-- falla, Bridge sigue igual (llamadas protegidas).
+---------------------------------------------------------------------------
+
+local StartMapScout
+do
+	local provider, pending
+	local ROUTE_ICON = "Interface\\AddOns\\Bridge\\Media\\icon"
+	local STOP_ICON = "Interface\\AddOns\\Bridge\\Media\\pin"
+
+	local function Entries()
+		local list = {}
+		for _, route in ipairs(AllRoutes()) do
+			local category = route.quick and "temporary" or "saved"
+			local stops = {}
+			for _, st in ipairs(route.stops) do
+				if not st.corpse and st.mapID and st.x and st.y then table.insert(stops, st) end
+			end
+			local first = stops[1]
+			if first then
+				table.insert(list, {
+					id = "r" .. tostring(route.id), name = route.name or "?", category = category,
+					subtitle = (#stops == 1 and L.MAPSCOUT_ROUTE_ONE or L.MAPSCOUT_ROUTE):format(#stops),
+					keywords = route.desc and { route.desc } or nil, icon = ROUTE_ICON,
+					mapID = first.mapID, x = first.x, y = first.y,
+				})
+			end
+			for i, st in ipairs(stops) do
+				local keywords = { route.name or "" }
+				if st.desc then table.insert(keywords, st.desc) end
+				table.insert(list, {
+					id = "s" .. tostring(route.id) .. ":" .. tostring(st.id), name = st.name or "?",
+					category = category, keywords = keywords, icon = STOP_ICON,
+					subtitle = string.format("%s · %d/%d", route.name or "?", i, #stops),
+					mapID = st.mapID, x = st.x, y = st.y,
+				})
+			end
+		end
+		return list
+	end
+
+	local function Push()
+		pending = false
+		if not (provider and DB) then return end
+		local ok, enabled = pcall(provider.IsEnabled, provider)
+		if ok and enabled then pcall(provider.SetEntries, provider, Entries()) end
+	end
+
+	-- Tras cada cambio en rutas o paradas: como mucho una vez por segundo
+	function SyncMapScout()
+		if not provider or pending then return end
+		pending = true
+		C_Timer.After(1, Push)
+	end
+
+	function StartMapScout()
+		local api = MapScoutAPI
+		if provider or type(api) ~= "table" or type(api.RegisterProvider) ~= "function" then return end
+		local ok, result = pcall(api.RegisterProvider, "bridge", {
+			name = "Bridge",
+			description = L.MAPSCOUT_DESC,
+			icon = ROUTE_ICON,
+			filter = "bridge",
+			categories = {
+				{ id = "temporary", name = L.TEMPORARY_ROUTE },
+				{ id = "saved", name = L.MAPSCOUT_SAVED },
+			},
+			defaultEnabled = true,
+			-- Al encenderlo (también al entrar): un fotograma después, ya con provider
+			OnEnable = function() C_Timer.After(0, Push) end,
+		})
+		if ok and type(result) == "table" then provider = result end
+	end
+end
+
+---------------------------------------------------------------------------
 -- API pública: BridgeAPI (ver API.md)
 ---------------------------------------------------------------------------
 
@@ -4770,6 +4851,7 @@ f:SetScript("OnEvent", function(_, event, name)
 			HookWayCommands()
 			RegisterWayCommand()
 			RegisterCwayCommand()
+			StartMapScout()
 		end)
 		HookChatBoxes()
 		HookQuestie()

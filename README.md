@@ -157,6 +157,7 @@ Almost everything is done from the map and the button.
 Bridge works on its own, but it gets along with these addons:
 
 * **Leatrix Maps**: Bridge works on the world map, so it works just the same with Leatrix Maps' enhanced map.
+* **MapScout**: your routes and stops show up in its search on the world map (search `@bridge` to see only them). Each stop says its route and number (e.g. Herbalism · 3/12), and each route can be found by its name. You can turn them off in MapScout's options.
 * **Questie**: right-click a quest in the tracker (or one of its objectives):
   * **Set route**: leaves the nearest objective as the only stop of the Temporary route and chooses it on the map.
   * **Add as stop**: adds the nearest objective at the end of the route chosen on the map.
@@ -348,6 +349,7 @@ Casi todo se hace desde el mapa y el botón. Los comandos se escriben siempre en
 Bridge funciona solo, pero se lleva bien con estos addons:
 
 * **Leatrix Maps**: Bridge trabaja sobre el mapa del mundo, así que funciona igual con el mapa mejorado de Leatrix Maps.
+* **MapScout**: tus rutas y paradas salen en su búsqueda del mapa del mundo (busca `@bridge` para ver solo las tuyas). Cada parada dice su ruta y su número (p. ej. Herboristería · 3/12), y cada ruta se encuentra por su nombre. Se pueden desactivar en las opciones de MapScout.
 * **Questie**: haz clic derecho en una misión del rastreador (o en uno de sus objetivos):
   * **Establecer ruta**: deja el objetivo más cercano como única parada de la Ruta temporal y la elige en el mapa.
   * **Añadir como parada**: añade el objetivo más cercano al final de la ruta elegida en el mapa.
