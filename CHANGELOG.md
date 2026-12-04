@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.1](https://github.com/calderon/bridge/compare/v3.2.0...v3.2.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* show the window for a stop someone shares with you ([a78c293](https://github.com/calderon/bridge/commit/a78c2934a3e356bcad4f87602b76efc4c44e3e0d)), closes [#169](https://github.com/calderon/bridge/issues/169)
+
 ## [3.2.0](https://github.com/calderon/bridge/compare/v3.1.0...v3.2.0) (2026-12-04)
 
 
