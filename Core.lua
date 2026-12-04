@@ -5858,7 +5858,73 @@ do
 		end
 	end
 
+	-- En el menú del clic derecho de cualquier resultado de MapScout con sitio (no los de
+	-- Bridge, que ya son paradas). RegisterResultAction es de MapScout 1.1.
+	-- * "Establecer ruta", como el de Questie: la Ruta temporal se queda solo con ese
+	--   sitio (tu cadáver se queda) y se elige en el mapa.
+	-- * "Añadir a ruta ▸": una entrada por ruta guardada; la parada va al final de esa
+	--   ruta, con el nombre del resultado. Sin rutas guardadas no sale.
+	-- Una veta o una hierba (spots) o una criatura (areas) están en muchos puntos: su
+	-- punto propio es uno cualquiera, así que se usa el más cercano a ti (el de la
+	-- distancia que enseña MapScout). En otro continente, su punto propio.
+	local function PlaceOf(result)
+		local lists = type(result.spots) == "table" and result.spots or type(result.areas) == "table" and result.areas
+		local px, py, _, instance = UnitPosition("player")
+		if lists and px then
+			local bestMap, bestX, bestY, best
+			for _, list in ipairs(lists) do
+				local p = type(list.points) == "table" and list.points or {}
+				for i = 1, #p - 1, 2 do
+					local cont, wx, wy = ToWorld(list.mapID, p[i], p[i + 1])
+					if cont == instance then
+						local d = (wx - px) ^ 2 + (wy - py) ^ 2
+						if not best or d < best then bestMap, bestX, bestY, best = list.mapID, p[i], p[i + 1], d end
+					end
+				end
+			end
+			if bestMap then return bestMap, bestX, bestY end
+		end
+		return result.mapID, result.x, result.y
+	end
+
+	local function IsPlace(result)
+		if result.provider == "bridge" then return false end
+		local mapID, x, y = PlaceOf(result)
+		return mapID ~= nil and x ~= nil and y ~= nil
+	end
+
+	local function RouteActions(api)
+		if type(api.RegisterResultAction) ~= "function" then return end
+		pcall(api.RegisterResultAction, "bridge-set-route", {
+			text = L.MAPSCOUT_SET_ROUTE,
+			order = 10,
+			IsAvailable = IsPlace,
+			Run = function(result)
+				local mapID, x, y = PlaceOf(result)
+				AddStop(mapID, x, y, result.name, true, false, { source = "MapScout" })
+			end,
+		})
+		pcall(api.RegisterResultAction, "bridge-add-to-route", {
+			text = L.MAPSCOUT_ADD_TO_ROUTE,
+			order = 20,
+			IsAvailable = IsPlace,
+			Submenu = function()
+				local entries = {}
+				for _, route in ipairs(DB and AllRoutes() or {}) do
+					if not route.quick then
+						entries[#entries + 1] = { text = route.name or "?", Run = function(result)
+							local mapID, x, y = PlaceOf(result)
+							AddStop(mapID, x, y, result.name, false, false, { route = route, source = "MapScout" })
+						end }
+					end
+				end
+				return entries
+			end,
+		})
+	end
+
 	local function Listen(api)
+		RouteActions(api)
 		if type(api.RegisterCallback) ~= "function" then return end
 		pcall(api.RegisterCallback, "Bridge", "RESULT_HOVER", function(_, result)
 			if DB and type(result) == "table" then Relight(LitBy(result)) end
