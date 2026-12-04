@@ -1690,6 +1690,341 @@ local function ImportWayLines(text, clearFirst, route)
 	return added
 end
 
+-- GatherMate2 (épica K): crear rutas con los nodos de recolección del jugador. Se leen en el
+-- juego con las funciones de GatherMate2 (GetNodesForZone, GetNameForNode, DecodeLoc), siempre
+-- con pcall; no se copia nada suyo. Sin GatherMate2 la opción no aparece.
+-- Ventana: árbol de zonas (las del juego que tienen nodos) y, dentro, sus tipos de nodo con
+-- casillas. Cada zona marcada será su propia ruta.
+local GatherMateAddon, ShowGatherMate
+do
+	local TYPES = {
+		["Herb Gathering"] = { 1, "GM_TYPE_HERB" },
+		["Mining"] = { 2, "GM_TYPE_MINING" },
+		["Fishing"] = { 3, "GM_TYPE_FISHING" },
+		["Extract Gas"] = { 4, "GM_TYPE_GAS" },
+		["Treasure"] = { 5, "GM_TYPE_TREASURE" },
+		["Archaeology"] = { 6, "GM_TYPE_ARCH" },
+	}
+	local ROW_HEIGHT = 20
+
+	-- GatherMate2 cargado y con las funciones que usamos (si no, nil)
+	function GatherMateAddon()
+		local stub = _G.LibStub
+		if type(stub) ~= "table" and type(stub) ~= "function" then return nil end
+		local ok, gm = pcall(function()
+			local ace = stub("AceAddon-3.0", true)
+			return ace and ace:GetAddon("GatherMate2", true)
+		end)
+		if ok and type(gm) == "table" and type(gm.GetNodesForZone) == "function"
+			and type(gm.GetNameForNode) == "function" and type(gm.DecodeLoc) == "function"
+			and type(gm.db_types) == "table" then
+			return gm
+		end
+		return nil
+	end
+
+	-- Todos los mapas del juego bajo Azeroth (y el cosmos, por si hay más mundos), sin repetir
+	local function GameMaps()
+		local list, seen = {}, {}
+		if not (C_Map and C_Map.GetMapChildrenInfo) then return list end
+		for _, root in ipairs({ 947, 946 }) do
+			local ok, children = pcall(C_Map.GetMapChildrenInfo, root, nil, true)
+			if ok and type(children) == "table" then
+				for _, info in ipairs(children) do
+					if info.mapID and not seen[info.mapID] then
+						seen[info.mapID] = true
+						table.insert(list, info)
+					end
+				end
+			end
+		end
+		return list
+	end
+
+	-- Zonas con nodos: { mapID, name, total, types = { { dbType, nodeID, name, count, checked } } }
+	local function Collect(gm)
+		local zones = {}
+		for _, info in ipairs(GameMaps()) do
+			local zone
+			for _, dbType in ipairs(gm.db_types) do
+				local counts = {}
+				local ok = pcall(function()
+					for _, nodeID in gm:GetNodesForZone(info.mapID, dbType, true) do
+						counts[nodeID] = (counts[nodeID] or 0) + 1
+					end
+				end)
+				if ok then
+					for nodeID, n in pairs(counts) do
+						zone = zone or { mapID = info.mapID, name = info.name or tostring(info.mapID), types = {}, total = 0 }
+						local okName, name = pcall(gm.GetNameForNode, gm, dbType, nodeID)
+						if not okName or type(name) ~= "string" then name = "#" .. tostring(nodeID) end
+						table.insert(zone.types, { dbType = dbType, nodeID = nodeID, name = name, count = n })
+						zone.total = zone.total + n
+					end
+				end
+			end
+			if zone then
+				table.sort(zone.types, function(a, b)
+					local oa, ob = (TYPES[a.dbType] or { 99 })[1], (TYPES[b.dbType] or { 99 })[1]
+					if oa ~= ob then return oa < ob end
+					return a.name < b.name
+				end)
+				table.insert(zones, zone)
+			end
+		end
+		table.sort(zones, function(a, b) return a.name < b.name end)
+		return zones
+	end
+
+	-- La zona donde estás (o una de sus "madres"), para ponerla arriba y desplegada
+	local function PlayerMaps()
+		local set = {}
+		local id = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+		local guard = 0
+		while id and guard < 10 do
+			set[id] = true
+			local info = C_Map.GetMapInfo(id)
+			id = info and info.parentMapID
+			guard = guard + 1
+		end
+		return set
+	end
+
+	-- "all", "none" o "some" según los tipos marcados
+	local function ZoneState(zone)
+		local on, off = false, false
+		for _, t in ipairs(zone.types) do
+			if t.checked then on = true else off = true end
+		end
+		return (on and off) and "some" or (on and "all" or "none")
+	end
+
+	local function SetCheckState(check, state)
+		check:SetChecked(state ~= "none")
+		local tex = check:GetCheckedTexture()
+		if tex then
+			tex:SetDesaturated(state == "some")
+			tex:SetAlpha(state == "some" and 0.6 or 1)
+		end
+	end
+
+	local gmFrame
+	local function CreateFrameGM()
+		local f = CreateFrame("Frame", "BridgeGatherMateFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+		f:SetSize(460, 500)
+		f:SetPoint("CENTER")
+		f:SetFrameStrata("FULLSCREEN_DIALOG")
+		f:SetToplevel(true)
+		f:SetClampedToScreen(true)
+		if f.SetBackdrop then
+			f:SetBackdrop({
+				bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+				edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+				tile = true, tileSize = 32, edgeSize = 32,
+				insets = { left = 11, right = 12, top = 12, bottom = 11 },
+			})
+		end
+		local bg = f:CreateTexture(nil, "BACKGROUND", nil, -1)
+		bg:SetPoint("TOPLEFT", 11, -12)
+		bg:SetPoint("BOTTOMRIGHT", -12, 11)
+		bg:SetColorTexture(0.06, 0.06, 0.07, 0.97)
+		f:EnableMouse(true)
+		f:SetMovable(true)
+		f:RegisterForDrag("LeftButton")
+		f:SetScript("OnDragStart", f.StartMoving)
+		f:SetScript("OnDragStop", f.StopMovingOrSizing)
+		CloseOnEscape(f)
+
+		local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		title:SetPoint("TOP", 0, -18)
+		title:SetText(L.GM_TITLE)
+		local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+		close:SetPoint("TOPRIGHT", -6, -6)
+
+		local hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		hint:SetPoint("TOPLEFT", 24, -42)
+		hint:SetPoint("RIGHT", -24, 0)
+		hint:SetJustifyH("LEFT")
+		hint:SetText(L.GM_HINT)
+
+		-- "Todo": marca o desmarca todos los tipos de todas las zonas
+		local all = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+		all:SetSize(22, 22)
+		all:SetPoint("TOPLEFT", 40, -72)
+		local allText = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		allText:SetPoint("LEFT", all, "RIGHT", 2, 0)
+		allText:SetText(L.GM_ALL)
+		local allCount = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		allCount:SetPoint("RIGHT", f, "TOPRIGHT", -52, -83)
+		f.All, f.AllCount = all, allCount
+
+		local box = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+		box:SetPoint("TOPLEFT", 20, -98)
+		box:SetPoint("BOTTOMRIGHT", -20, 54)
+		if box.SetBackdrop then
+			box:SetBackdrop({
+				bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+				edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+				tile = true, tileSize = 16, edgeSize = 14,
+				insets = { left = 3, right = 3, top = 3, bottom = 3 },
+			})
+			box:SetBackdropColor(0, 0, 0, 0.8)
+		end
+		local sf = CreateFrame("ScrollFrame", "BridgeGatherMateScroll", box, "UIPanelScrollFrameTemplate")
+		sf:SetPoint("TOPLEFT", 6, -6)
+		sf:SetPoint("BOTTOMRIGHT", -28, 6)
+		local content = CreateFrame("Frame", nil, sf)
+		content:SetSize(380, 1)
+		sf:SetScrollChild(content)
+		f.Content, f.rows = content, {}
+
+		local empty = box:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+		empty:SetPoint("CENTER")
+		empty:SetText(L.GM_EMPTY)
+		f.Empty = empty
+
+		local selected = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		selected:SetPoint("BOTTOMLEFT", 24, 24)
+		f.Selected = selected
+
+		local cancel = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+		cancel:SetSize(110, 24)
+		cancel:SetPoint("BOTTOMRIGHT", -20, 18)
+		cancel:SetText(CANCEL or "Cancel")
+		cancel:SetScript("OnClick", function() f:Hide() end)
+
+		-- Importar: llega en el siguiente paso (de momento solo se ve la lista)
+		local import = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+		import:SetSize(110, 24)
+		import:SetPoint("RIGHT", cancel, "LEFT", -8, 0)
+		import:SetText(L.IMPORT_BUTTON)
+		import:SetEnabled(false)
+		f.Import = import
+
+		local function NewRow(i)
+			local row = CreateFrame("Frame", nil, content)
+			row:SetHeight(ROW_HEIGHT)
+			row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
+			row:SetPoint("RIGHT", content, "RIGHT", 0, 0)
+			local toggle = CreateFrame("Button", nil, row)
+			toggle:SetSize(14, 14)
+			toggle:SetPoint("LEFT", 2, 0)
+			toggle:SetScript("OnClick", function()
+				row.zone.expanded = not row.zone.expanded
+				f:Layout()
+			end)
+			local check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+			check:SetSize(20, 20)
+			check:SetScript("OnClick", function(self)
+				if row.type then
+					row.type.checked = self:GetChecked() and true or false
+				else
+					local on = ZoneState(row.zone) ~= "all"
+					for _, t in ipairs(row.zone.types) do t.checked = on end
+				end
+				f:Layout()
+			end)
+			local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+			label:SetPoint("LEFT", check, "RIGHT", 2, 0)
+			label:SetJustifyH("LEFT")
+			label:SetWordWrap(false)
+			local count = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+			count:SetPoint("RIGHT", -6, 0)
+			label:SetPoint("RIGHT", count, "LEFT", -8, 0)
+			row.Toggle, row.Check, row.Label, row.Count = toggle, check, label, count
+			f.rows[i] = row
+			return row
+		end
+
+		-- Pinta las filas visibles (zonas y, si están desplegadas, sus tipos) y los totales
+		function f:Layout()
+			local i, nodes, zonesOn, total = 0, 0, 0, 0
+			local anyOn, anyOff = false, false
+			for _, z in ipairs(self.zones) do
+				local state = ZoneState(z)
+				if state ~= "none" then zonesOn = zonesOn + 1 end
+				if state ~= "all" then anyOff = true end
+				if state ~= "none" then anyOn = true end
+				total = total + z.total
+				i = i + 1
+				local row = self.rows[i] or NewRow(i)
+				row.zone, row.type = z, nil
+				row.Toggle:Show()
+				local tex = z.expanded and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up"
+				row.Toggle:SetNormalTexture(tex)
+				row.Toggle:SetPushedTexture(z.expanded and "Interface\\Buttons\\UI-MinusButton-Down" or "Interface\\Buttons\\UI-PlusButton-Down")
+				row.Check:ClearAllPoints()
+				row.Check:SetPoint("LEFT", 18, 0)
+				SetCheckState(row.Check, state)
+				row.Label:SetFontObject("GameFontNormal")
+				row.Label:SetText(z.name)
+				row.Count:SetFontObject("GameFontNormal")
+				row.Count:SetText(z.total)
+				row:Show()
+				for _, t in ipairs(z.types) do
+					if t.checked then nodes = nodes + t.count end
+					if z.expanded then
+						i = i + 1
+						local trow = self.rows[i] or NewRow(i)
+						trow.zone, trow.type = z, t
+						trow.Toggle:Hide()
+						trow.Check:ClearAllPoints()
+						trow.Check:SetPoint("LEFT", 40, 0)
+						SetCheckState(trow.Check, t.checked and "all" or "none")
+						trow.Label:SetFontObject("GameFontHighlight")
+						local kind = TYPES[t.dbType]
+						trow.Label:SetText(kind and ("%s |cff888888(%s)|r"):format(t.name, L[kind[2]]) or t.name)
+						trow.Count:SetFontObject("GameFontHighlight")
+						trow.Count:SetText(t.count)
+						trow:Show()
+					end
+				end
+			end
+			for j = i + 1, #self.rows do self.rows[j]:Hide() end
+			self.Content:SetHeight(math.max(1, i * ROW_HEIGHT))
+			SetCheckState(self.All, (anyOn and anyOff) and "some" or (anyOn and "all" or "none"))
+			self.All:SetEnabled(#self.zones > 0)
+			self.AllCount:SetText(total)
+			self.Empty:SetShown(#self.zones == 0)
+			self.Selected:SetText(L.GM_SELECTED:format(nodes, zonesOn))
+		end
+
+		all:SetScript("OnClick", function()
+			local on = false
+			for _, z in ipairs(f.zones) do
+				if ZoneState(z) ~= "all" then on = true break end
+			end
+			for _, z in ipairs(f.zones) do
+				for _, t in ipairs(z.types) do t.checked = on end
+			end
+			f:Layout()
+		end)
+
+		f:Hide()
+		return f
+	end
+
+	function ShowGatherMate()
+		local gm = GatherMateAddon()
+		if not gm then return end
+		gmFrame = gmFrame or CreateFrameGM()
+		local zones = Collect(gm)
+		-- Tu zona, arriba y desplegada
+		local here = PlayerMaps()
+		for idx, z in ipairs(zones) do
+			if here[z.mapID] then
+				table.remove(zones, idx)
+				table.insert(zones, 1, z)
+				z.expanded = true
+				break
+			end
+		end
+		gmFrame.zones = zones
+		gmFrame:Show()
+		gmFrame:Layout()
+	end
+end
+
 local importFrame
 -- route: la ruta donde se importa (sin ruta, la elegida)
 local function ShowImport(route)
@@ -3072,12 +3407,24 @@ local function CreateManager()
 
 	-- Columna izquierda: las rutas
 	-- Arriba a la izquierda: crear una ruta nueva (queda marcada en la ventana); a su lado, el título
-	local newRoute = RedIconButton("add", L.ROUTE_NEW, function(self)
+	-- Con GatherMate2 cargado, el + abre un menú: ruta nueva o rutas con sus nodos
+	local function AskNewRoute(anchor)
 		AskName(L.ROUTE_NEW_NAME:format(#AllRoutes()), function(name, desc)
 			local route = CreateRoute(name, desc)
 			f.selectedRouteId = route.id
 			f:Refresh()
-		end, nil, { hint = L.ROUTE_NAME_HINT, anchor = self })
+		end, nil, { hint = L.ROUTE_NAME_HINT, anchor = anchor })
+	end
+	local newRoute = RedIconButton("add", L.ROUTE_NEW, function(self)
+		if not GatherMateAddon() then
+			AskNewRoute(self)
+			return
+		end
+		GameTooltip:Hide()
+		ShowMenu(self, {
+			{ text = L.ROUTE_NEW, func = function() AskNewRoute(self) end },
+			{ text = L.MENU_GATHERMATE, func = function() ShowGatherMate() end },
+		}, function(menu) menu:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -2) end, true)
 	end)
 	newRoute:SetPoint("TOPRIGHT", f, "TOPLEFT", 212, -76) -- a la derecha de la columna
 	local routesTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -3685,7 +4032,7 @@ local function CreateMapButton()
 
 	-- Clic: el menú de opciones, hacia arriba
 	SetMenuClick(button, bar, function(self)
-		ShowMenu(self, {
+		local items = {
 			{ text = "Bridge", title = true },
 			{ text = routeMode and L.MENU_ROUTE_MODE_OFF or L.MENU_ROUTE_MODE_ON, func = function() SetRouteMode(not routeMode) end },
 			{ text = L.MENU_MANAGE, func = function() ToggleManager() end },
@@ -3722,7 +4069,8 @@ local function CreateMapButton()
 				checked = function() return DB.askName ~= false end,
 				toggle = function() DB.askName = DB.askName == false end,
 			},
-		}, function(menu) menu:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 2) end) -- hacia arriba
+		}
+		ShowMenu(self, items, function(menu) menu:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 2) end) -- hacia arriba
 	end)
 	button:SetScript("OnEnter", function(self)
 		-- Con el menú abierto no hace falta: ocuparía el mismo sitio
