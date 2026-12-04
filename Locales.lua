@@ -152,6 +152,8 @@ local L = {
 	BUTTON_TIP_ROUTE = "Route: %s",
 	MENU_COMPASS = "Show compass",
 	MENU_EASYFIND = "Guide with EasyFind GPS",
+	MAPSCOUT_SET_ROUTE = "Set route",
+	MAPSCOUT_ADD_TO_ROUTE = "Add to route",
 	EASYFIND_ON = "EasyFind GPS now guides you along the chosen route.",
 	EASYFIND_OFF = "EasyFind GPS no longer gets the chosen route.",
 	EASYFIND_PLANNING = "EasyFind GPS: planning the route (%d stops)...",
@@ -425,6 +427,8 @@ if locale == "esES" or locale == "esMX" then
 	L.BUTTON_TIP_ROUTE = "Ruta: %s"
 	L.MENU_COMPASS = "Mostrar brújula"
 	L.MENU_EASYFIND = "Guiar con EasyFind GPS"
+	L.MAPSCOUT_SET_ROUTE = "Establecer ruta"
+	L.MAPSCOUT_ADD_TO_ROUTE = "Añadir a ruta"
 	L.EASYFIND_ON = "EasyFind GPS te guía ahora por la ruta elegida."
 	L.EASYFIND_OFF = "EasyFind GPS ya no recibe la ruta elegida."
 	L.EASYFIND_PLANNING = "EasyFind GPS: calculando la ruta (%d paradas)..."
