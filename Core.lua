@@ -264,6 +264,42 @@ local function MigrateData()
 end
 
 local routeMode = false
+
+-- Tecla para añadir y editar paradas en el mapa: Alt (por defecto) o Mayús (DB.mapKey).
+-- Con EasyFind GPS cargado, cualquier Alt+clic en el mapa le hace calcular un camino (no
+-- tiene opción para quitarlo): si el jugador no ha elegido, se usa Mayús.
+-- (En una tabla: el archivo está cerca del límite de 200 variables locales.)
+local MapKey = {}
+do
+	function MapKey.EasyFindGPS()
+		local isLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+		return isLoaded and isLoaded("EasyFind_GPS") and true or false
+	end
+
+	-- "alt" o "shift"
+	function MapKey.Get()
+		if DB and (DB.mapKey == "alt" or DB.mapKey == "shift") then return DB.mapKey end
+		return MapKey.EasyFindGPS() and "shift" or "alt"
+	end
+
+	-- ¿Está pulsada la tecla del mapa?
+	function MapKey.Down()
+		if MapKey.Get() == "shift" then return IsShiftKeyDown() end
+		return IsAltKeyDown()
+	end
+
+	-- "Ir solo ahí" (Ruta temporal): Alt+Mayús+clic, o Ctrl+Mayús+clic si la tecla es Mayús
+	function MapKey.OnlyThere()
+		if MapKey.Get() == "shift" then return IsControlKeyDown() end
+		return IsShiftKeyDown()
+	end
+
+	-- Ctrl+clic sin más es del juego (su punto de ruta): se deja pasar
+	function MapKey.GameKeepsClick()
+		return IsControlKeyDown() and not (MapKey.Get() == "shift" and IsShiftKeyDown())
+	end
+end
+
 local providers = {}
 local managerFrame -- ventana "Gestionar rutas" (se crea al abrirla por primera vez)
 
@@ -1993,7 +2029,7 @@ end
 -- modo ruta, los dos lo atraviesan (el clic en el mapa añade o quita paradas).
 function BridgePinMixin:UpdatePassThrough()
 	if not self.SetPassThroughButtons then return end
-	if IsAltKeyDown() or self.pressing then
+	if MapKey.Down() or self.pressing then
 		pcall(self.SetPassThroughButtons, self) -- recibe los dos botones
 	elseif routeMode then
 		pcall(self.SetPassThroughButtons, self, "LeftButton", "RightButton")
@@ -2045,11 +2081,11 @@ function BridgePinMixin:OnReleased()
 end
 
 function BridgePinMixin:OnMouseDown(button)
-	if button == "LeftButton" and not IsAltKeyDown() then
+	if button == "LeftButton" and not MapKey.Down() then
 		self.clicking = true -- clic sin Alt: elegirlo como destino (al soltar)
 		return
 	end
-	if button ~= "LeftButton" or not IsAltKeyDown() then return end
+	if button ~= "LeftButton" or not MapKey.Down() then return end
 	self.pressing = true
 	self.dragging = false
 	self.startX, self.startY = GetCursorPosition()
@@ -2249,7 +2285,7 @@ end
 ---------------------------------------------------------------------------
 
 local function WantsStop()
-	return IsAltKeyDown() or routeMode
+	return MapKey.Down() or routeMode
 end
 
 -- ¿Hay una parada nuestra bajo el ratón (o muy cerca)?
@@ -2275,7 +2311,7 @@ local function StopUnderCursor(map, cx, cy)
 end
 
 local function CanvasClick(canvas, button)
-	if button ~= "LeftButton" or IsControlKeyDown() or not WantsStop() then
+	if button ~= "LeftButton" or MapKey.GameKeepsClick() or not WantsStop() then
 		return false -- Ctrl+clic se deja para el pin de Blizzard
 	end
 	local x, y = canvas:GetNormalizedCursorPosition()
@@ -2284,7 +2320,7 @@ local function CanvasClick(canvas, button)
 		RemoveStop(near)
 		return true
 	end
-	local exclusive = IsShiftKeyDown()
+	local exclusive = MapKey.OnlyThere()
 	AddStop(canvas:GetMapID(), x, y, nil, exclusive, true)
 	return true -- consumimos el clic para que el mapa no cambie de zona
 end
@@ -2346,7 +2382,7 @@ local function TooltipNameUnderMouse()
 end
 
 local function PinMouseUp(frame, button)
-	if button ~= "LeftButton" or IsControlKeyDown() or not WantsStop() then return end
+	if button ~= "LeftButton" or MapKey.GameKeepsClick() or not WantsStop() then return end
 	local pin = OwningPin(frame)
 	local map = (pin and pin.owningMap) or WorldMapFrame
 	if not (map and map.GetNormalizedCursorPosition and map.GetMapID) then return end
@@ -2369,7 +2405,7 @@ local function PinMouseUp(frame, button)
 	if DB and DB.debug then
 		Print(L.DEBUG_ICON_CLICK:format(tostring(name), x * 100, y * 100))
 	end
-	local exclusive = IsShiftKeyDown()
+	local exclusive = MapKey.OnlyThere()
 	AddStop(map:GetMapID(), x, y, name, exclusive, true)
 end
 
@@ -3435,7 +3471,7 @@ local function CreateManager()
 			self.Empty:SetText(L.MANAGER_NO_MATCH)
 			self.Empty:Show()
 		elseif shown == 0 then
-			self.Empty:SetText(L.MANAGER_EMPTY)
+			self.Empty:SetText(MapKey.Get() == "shift" and L.MANAGER_EMPTY_SHIFT or L.MANAGER_EMPTY)
 			self.Empty:Show()
 		else
 			self.Empty:Hide()
@@ -3655,6 +3691,14 @@ local function CreateMapButton()
 			{ text = L.MENU_MANAGE, func = function() ToggleManager() end },
 			{ text = L.MENU_STOP_GUIDING, disabled = not Destination(), func = function() ToggleDestination(nil) end },
 			{ text = L.MENU_CLEAR_STOPS, disabled = TemporaryStopCount() == 0, func = function() ConfirmClearTemporary(button) end },
+			{ text = L.MENU_MAP_KEY, sub = {
+				{ text = L.MAP_KEY_ALT, check = true,
+					checked = function() return MapKey.Get() == "alt" end,
+					toggle = function() DB.mapKey = "alt" end },
+				{ text = L.MAP_KEY_SHIFT, check = true,
+					checked = function() return MapKey.Get() == "shift" end,
+					toggle = function() DB.mapKey = "shift" end },
+			} },
 			{ text = L.MENU_UNITS, sub = {
 				{ text = L.UNITS_YARDS, check = true,
 					checked = function() return Units() == "yd" end,
@@ -4860,7 +4904,7 @@ do
 			}
 			for _, l in ipairs(lines) do Print("  /bridge " .. l[1] .. " - " .. l[2]) end
 			Print("  " .. L.HELP_DEV:format(W.copy))
-			Print(L.HELP_MAP)
+			Print(MapKey.Get() == "shift" and L.HELP_MAP_SHIFT or L.HELP_MAP)
 		end
 	end
 end
@@ -5012,5 +5056,10 @@ f:SetScript("OnEvent", function(_, event, name)
 		StartCorpseWatch()
 		StartSharing()
 		Print(L.LOADED:format(VERSION))
+		-- Con EasyFind GPS, Mayús en vez de Alt (se avisa una vez, si no has elegido tecla)
+		if not DB.mapKey and not DB.mapKeyNotice and MapKey.EasyFindGPS() then
+			DB.mapKeyNotice = true
+			Print(L.MAP_KEY_EASYFIND)
+		end
 	end
 end)
