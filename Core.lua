@@ -648,11 +648,11 @@ end
 ---------------------------------------------------------------------------
 
 local UpdateCompassShown -- más abajo (brújula)
-local SyncMapScout -- más abajo (MapScout)
+local MapScoutLink = {} -- más abajo (MapScout: Sync, Start, Highlight, Clear)
 local EasyFindGPS = {} -- más abajo (EasyFind GPS)
 local function RefreshPins()
 	if UpdateCompassShown then UpdateCompassShown() end
-	if SyncMapScout then SyncMapScout() end
+	if MapScoutLink.Sync then MapScoutLink.Sync() end
 	if EasyFindGPS.Sync then EasyFindGPS.Sync() end
 	for provider in pairs(providers) do
 		if provider:GetMap() then provider:RefreshAllData() end
@@ -2931,6 +2931,7 @@ end
 function BridgePinMixin:OnMouseEnter()
 	if not self.stop then return end
 	self:SetHighlighted(true)
+	if MapScoutLink.Highlight then MapScoutLink.Highlight(self.stop) end
 	if self.dragging then return end
 	self:FillTooltip()
 	-- La distancia se actualiza mientras el ratón esté encima
@@ -2946,6 +2947,7 @@ end
 
 function BridgePinMixin:OnMouseLeave()
 	if not self.dragging then self:SetHighlighted(false) end
+	if MapScoutLink.Clear then MapScoutLink.Clear() end
 	self:StopTooltipTicker()
 	GameTooltip:Hide()
 end
@@ -3630,6 +3632,13 @@ local function CreateManagerRow(f, slot)
 			local to = target > from and target - 1 or target
 			if to ~= from then MoveStopTo(from, to, f:Route()) end
 		end
+	end)
+	-- Con la lista de MapScout abierta, su resultado de esta parada se resalta
+	row:HookScript("OnEnter", function(self)
+		if self.stop and MapScoutLink.Highlight then MapScoutLink.Highlight(self.stop) end
+	end)
+	row:HookScript("OnLeave", function()
+		if MapScoutLink.Clear then MapScoutLink.Clear() end
 	end)
 	return row
 end
@@ -4420,7 +4429,7 @@ local function CreateManager()
 		self.ChooseOnMap:SetShown(not nothing)
 		SetButtonEnabled(self.ChooseOnMap, ChosenRoute() ~= route)
 		if BridgeRouteSelector then BridgeRouteSelector:Refresh() end -- por si cambió el nombre
-		if SyncMapScout then SyncMapScout() end
+		if MapScoutLink.Sync then MapScoutLink.Sync() end
 		self.RestartRoute:SetShown(not nothing)
 		SetButtonEnabled(self.RestartRoute, HasReached(route))
 		self.SortRoute:SetShown(not nothing)
@@ -5709,7 +5718,6 @@ end
 -- falla, Bridge sigue igual (llamadas protegidas).
 ---------------------------------------------------------------------------
 
-local StartMapScout
 do
 	local provider, pending
 	local ROUTE_ICON = "Interface\\AddOns\\Bridge\\Media\\icon"
@@ -5754,13 +5762,43 @@ do
 	end
 
 	-- Tras cada cambio en rutas o paradas: como mucho una vez por segundo
-	function SyncMapScout()
+	function MapScoutLink.Sync()
 		if not provider or pending then return end
 		pending = true
 		C_Timer.After(1, Push)
 	end
 
-	function StartMapScout()
+	-- Pasar el ratón por una parada (mapa, Gestionar rutas) resalta en la lista de MapScout,
+	-- si está abierta, su resultado: el de la propia parada o, si no sale, el sitio de ahí
+	-- (un buzón, una veta). MapScoutAPI:HighlightPlace es de MapScout 1.1: sin ella, nada.
+	local lit = false
+	local function RouteOf(stop)
+		for _, route in ipairs(AllRoutes()) do
+			for _, st in ipairs(route.stops) do
+				if st == stop then return route end
+			end
+		end
+	end
+
+	function MapScoutLink.Highlight(stop)
+		local api = MapScoutAPI
+		if not (stop and not stop.corpse and stop.mapID and stop.x and stop.y and type(api) == "table"
+			and type(api.HighlightPlace) == "function") then return end
+		local route = RouteOf(stop)
+		local opts = route and { provider = "bridge", id = "s" .. tostring(route.id) .. ":" .. tostring(stop.id) } or nil
+		local ok, found = pcall(api.HighlightPlace, stop.mapID, stop.x, stop.y, opts)
+		lit = ok and found == true
+	end
+
+	-- Solo apaga lo que encendió Bridge
+	function MapScoutLink.Clear()
+		local api = MapScoutAPI
+		if not lit or type(api) ~= "table" or type(api.ClearHighlight) ~= "function" then return end
+		lit = false
+		pcall(api.ClearHighlight)
+	end
+
+	function MapScoutLink.Start()
 		local api = MapScoutAPI
 		if provider or type(api) ~= "table" or type(api.RegisterProvider) ~= "function" then return end
 		local ok, result = pcall(api.RegisterProvider, "bridge", {
@@ -6315,7 +6353,7 @@ f:SetScript("OnEvent", function(_, event, name)
 			HookWayCommands()
 			RegisterWayCommand()
 			RegisterCwayCommand()
-			StartMapScout()
+			MapScoutLink.Start()
 		end)
 		HookChatBoxes()
 		HookQuestie()
