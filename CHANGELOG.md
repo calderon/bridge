@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.3.0](https://github.com/calderon/bridge/compare/v3.2.1...v3.3.0) (2026-12-04)
+
+
+### Features
+
+* guide along the chosen route with EasyFind GPS ([72031e4](https://github.com/calderon/bridge/commit/72031e42c70fd7e8d67ab93515d7c7b3328d2fe2)), closes [#124](https://github.com/calderon/bridge/issues/124)
+* hide the compass while EasyFind GPS guides the route ([0c711a9](https://github.com/calderon/bridge/commit/0c711a928a17d1ac867ead3a6ae0eac610bea2f4)), closes [#125](https://github.com/calderon/bridge/issues/125)
+* keep EasyFind GPS's route after a reload ([425dce0](https://github.com/calderon/bridge/commit/425dce0012c93f968d9f33048b089c6b6521f3af)), closes [#175](https://github.com/calderon/bridge/issues/175)
+
 ## [3.2.1](https://github.com/calderon/bridge/compare/v3.2.0...v3.2.1) (2026-12-04)
 
 
