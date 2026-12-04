@@ -5718,8 +5718,9 @@ end
 
 ---------------------------------------------------------------------------
 -- MapScout: tus rutas y paradas en su búsqueda (proveedor "bridge", @bridge). Un
--- resultado por ruta (en su primera parada) y otro por parada, de todas las rutas; tu
--- cadáver no. MapScout se encarga de buscar, ordenar y mostrar. Si MapScout cambia o
+-- resultado por ruta (en su primera parada) y otro por parada, de las rutas guardadas
+-- (privadas y compartidas); la Ruta temporal no (cambia cada vez que se establece una
+-- ruta: sus paradas solo estorbarían) ni tu cadáver. MapScout se encarga de buscar, ordenar y mostrar. Si MapScout cambia o
 -- falla, Bridge sigue igual (llamadas protegidas).
 ---------------------------------------------------------------------------
 
@@ -5731,15 +5732,14 @@ do
 	local function Entries()
 		local list = {}
 		for _, route in ipairs(AllRoutes()) do
-			local category = route.quick and "temporary" or "saved"
 			local stops = {}
-			for _, st in ipairs(route.stops) do
+			for _, st in ipairs(route.quick and {} or route.stops) do
 				if not st.corpse and st.mapID and st.x and st.y then table.insert(stops, st) end
 			end
 			local first = stops[1]
 			if first then
 				table.insert(list, {
-					id = "r" .. tostring(route.id), name = route.name or "?", category = category,
+					id = "r" .. tostring(route.id), name = route.name or "?",
 					subtitle = (#stops == 1 and L.MAPSCOUT_ROUTE_ONE or L.MAPSCOUT_ROUTE):format(#stops),
 					keywords = route.desc and { route.desc } or nil, icon = ROUTE_ICON,
 					mapID = first.mapID, x = first.x, y = first.y,
@@ -5750,7 +5750,7 @@ do
 				if st.desc then table.insert(keywords, st.desc) end
 				table.insert(list, {
 					id = "s" .. tostring(route.id) .. ":" .. tostring(st.id), name = st.name or "?",
-					category = category, keywords = keywords, icon = STOP_ICON,
+					keywords = keywords, icon = STOP_ICON,
 					subtitle = string.format("%s · %d/%d", route.name or "?", i, #stops),
 					mapID = st.mapID, x = st.x, y = st.y,
 				})
@@ -5942,10 +5942,6 @@ do
 			description = L.MAPSCOUT_DESC,
 			icon = ROUTE_ICON,
 			filter = "bridge",
-			categories = {
-				{ id = "temporary", name = L.TEMPORARY_ROUTE },
-				{ id = "saved", name = L.MAPSCOUT_SAVED },
-			},
 			defaultEnabled = true,
 			-- Al encenderlo (también al entrar): un fotograma después, ya con provider
 			OnEnable = function() C_Timer.After(0, Push) end,
