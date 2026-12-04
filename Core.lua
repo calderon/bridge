@@ -431,6 +431,8 @@ local function CloseOnEscape(frame)
 		if not Free() then return end
 		if key == "ESCAPE" then
 			self:SetPropagateKeyboardInput(false) -- que no le llegue a nadie más
+			-- (OnEscape: la ventana lo usa para otra cosa, p. ej. salir del modo selección)
+			if self.OnEscape and self:OnEscape() then return end
 			self:Hide()
 		else
 			self:SetPropagateKeyboardInput(true) -- el resto de teclas, al juego (moverse, etc.)
@@ -1614,7 +1616,8 @@ end
 
 -- Borrar una ruta guardada con sus paradas (la Ruta temporal no se borra; si era la
 -- elegida, se elige la Ruta temporal).
-local function DeleteRoute(route)
+-- quiet: sin mensaje (al borrar varias se avisa una vez)
+local function DeleteRoute(route, quiet)
 	if not route or route.quick then return end
 	if DB.chosenRoute == route.id then ChooseRoute(nil) end
 	local list = route.shared and SharedDB and SharedDB.routes or DB.routes
@@ -1622,7 +1625,7 @@ local function DeleteRoute(route)
 		if other == route then table.remove(list, i) break end
 	end
 	RefreshPins()
-	Print(L.ROUTE_DELETED:format(route.name or "?"))
+	if not quiet then Print(L.ROUTE_DELETED:format(route.name or "?")) end
 	return true
 end
 
@@ -3494,6 +3497,15 @@ local function CreateManagerRow(f, slot)
 	row.Handle:SetSize(16, 16)
 	row.Handle:SetPoint("LEFT", 2, 0)
 
+	-- Modo selección: casilla en el sitio del asa
+	row.Check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+	row.Check:SetSize(20, 20)
+	row.Check:SetPoint("LEFT", -1, 0)
+	row.Check:SetScript("OnClick", function(self)
+		f:MarkStop(row, self:GetChecked() and true or false)
+	end)
+	row.Check:Hide()
+
 	-- Número: el mismo que lleva el pin en el mapa (discreto, en gris)
 	row.Num = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	row.Num:SetPoint("LEFT", row, "LEFT", 16, 0) -- justo detrás del asa
@@ -3553,6 +3565,11 @@ local function CreateManagerRow(f, slot)
 	-- Clic: ir a la parada en el mapa. Clic derecho: menú (mover a otra ruta)
 	row:SetScript("OnClick", function(self, mouseButton)
 		if self.wasDragged then self.wasDragged = false return end
+		-- Modo selección: clic en la fila = clic en su casilla
+		if f.selecting then
+			if self.Check:IsShown() then f:MarkStop(self, not self.Check:GetChecked()) end
+			return
+		end
 		if mouseButton == "RightButton" then
 			-- Menú contextual: editar, "Mover a ▸" y "Copiar a ▸" con las demás rutas y, separado al final, quitar
 			local stop, from, targets, copyTargets = self.stop, f:Route(), {}, {}
@@ -3580,6 +3597,7 @@ local function CreateManagerRow(f, slot)
 
 	-- Arrastrar para reordenar (no mientras se filtra: el orden visible no es el real)
 	row:SetScript("OnDragStart", function(self)
+		if f.selecting then return end -- en modo selección no se arrastra
 		self.wasDragged = true
 		f.dragRow = self
 		self:SetAlpha(0.5)
@@ -3659,6 +3677,15 @@ local function CreateRouteRow(f)
 		GameTooltip:Show()
 	end)
 	row.Dot:SetScript("OnLeave", GameTooltip_Hide)
+
+	-- Modo selección: casilla a la izquierda (no en la Ruta temporal)
+	row.Check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+	row.Check:SetSize(20, 20)
+	row.Check:SetPoint("LEFT", -1, 0)
+	row.Check:SetScript("OnClick", function(self)
+		f:MarkRoute(row, self:GetChecked() and true or false)
+	end)
+	row.Check:Hide()
 
 	row.Count = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	row.Count:SetPoint("RIGHT", -4, 0)
@@ -4080,6 +4107,223 @@ local function CreateManager()
 	end
 	local function Count(n, one, many) return (n == 1 and one or many):format(n) end
 
+	---------------------------------------------------------------------------
+	-- Modo selección (borrar varias rutas o paradas de golpe)
+	---------------------------------------------------------------------------
+	f.markedRoutes, f.markedStops = {}, {}
+
+	-- Casilla con tres estados: marcada, vacía o a medias (en gris)
+	local function SetTriState(check, state)
+		check:SetChecked(state ~= "none")
+		local tex = check:GetCheckedTexture()
+		if tex then
+			tex:SetDesaturated(state == "some")
+			tex:SetAlpha(state == "some" and 0.6 or 1)
+		end
+	end
+
+	-- Botón para entrar y salir, arriba a la derecha
+	f.SelectButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+	f.SelectButton:SetSize(110, 22)
+	f.SelectButton:SetPoint("TOPRIGHT", -14, styled and -33 or -43)
+	f.SelectButton:SetScript("OnClick", function() f:SetSelecting(not f.selecting) end)
+
+	-- "Todas": una casilla delante de "Rutas" y otra delante del nombre de la ruta (sus paradas)
+	f.AllRoutes = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+	f.AllRoutes:SetSize(20, 20)
+	f.AllRoutes:SetPoint("LEFT", f, "TOPLEFT", 17, -87)
+	f.AllRoutes:Hide()
+	f.AllStops = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+	f.AllStops:SetSize(20, 20)
+	f.AllStops:SetPoint("TOPLEFT", 225, -76)
+	f.AllStops:Hide()
+	for _, check in ipairs({ f.AllRoutes, f.AllStops }) do
+		check:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:SetText(L.SELECT_ALL_TIP)
+			GameTooltip:Show()
+		end)
+		check:SetScript("OnLeave", GameTooltip_Hide)
+	end
+
+	-- Abajo, en el sitio de las casillas de la ruta: borrar lo marcado
+	f.DeleteMarked = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+	f.DeleteMarked:SetSize(220, 22)
+	f.DeleteMarked:SetPoint("BOTTOMLEFT", 230, 45)
+	f.DeleteMarked:Hide()
+
+	function f:SetSelecting(on)
+		self.selecting = on and true or false
+		wipe(self.markedRoutes)
+		wipe(self.markedStops)
+		self.lastRoute, self.lastStop = nil, nil
+		self:Refresh()
+	end
+	-- Esc: primero sale del modo selección; otra vez, cierra la ventana
+	function f:OnEscape()
+		if not self.selecting then return false end
+		self:SetSelecting(false)
+		return true
+	end
+	f:HookScript("OnHide", function(self)
+		self.selecting = false
+		wipe(self.markedRoutes)
+		wipe(self.markedStops)
+	end)
+
+	-- Marcar una fila; con Mayús, también todas las de en medio desde la última marcada
+	function f:MarkRoute(row, on)
+		local from = IsShiftKeyDown() and self.lastRoute
+		local to = row.listIndex
+		if from then
+			for k = math.min(from, to), math.max(from, to) do
+				local other = self.routeRows[k]
+				if other and other:IsShown() and other.route and not other.route.quick then
+					self.markedRoutes[other.route] = on or nil
+				end
+			end
+		else
+			self.markedRoutes[row.route] = on or nil
+		end
+		self.lastRoute = to
+		self:Refresh()
+	end
+	function f:MarkStop(row, on)
+		local from = IsShiftKeyDown() and self.lastStop
+		local to = row.index
+		local stops = StopsOf(self:Route())
+		if from then
+			for k = math.min(from, to), math.max(from, to) do
+				local st = stops[k]
+				if st and not st.corpse then self.markedStops[st] = on or nil end
+			end
+		else
+			self.markedStops[row.stop] = on or nil
+		end
+		self.lastStop = to
+		self:Refresh()
+	end
+
+	-- Lo marcado que sigue existiendo: rutas, y paradas que no van en esas rutas
+	local function Marked(self)
+		local routes, stops, inRoutes = {}, 0, 0
+		for _, route in ipairs(AllRoutes()) do
+			if self.markedRoutes[route] and not route.quick then
+				table.insert(routes, route)
+				for _, st in ipairs(route.stops) do
+					if not st.corpse then inRoutes = inRoutes + 1 end
+				end
+			else
+				for _, st in ipairs(route.stops) do
+					if self.markedStops[st] and not st.corpse then stops = stops + 1 end
+				end
+			end
+		end
+		return routes, stops, inRoutes
+	end
+
+	function f:DeleteSelected()
+		local routes, stopCount = Marked(self)
+		local deleting = {}
+		for _, route in ipairs(routes) do deleting[route] = true end
+		-- Paradas: de cada ruta que no se borra, quitarlas de golpe
+		for _, route in ipairs(AllRoutes()) do
+			if not deleting[route] then
+				local active = IsChosenRoute(route)
+				local removed = {}
+				for i = #route.stops, 1, -1 do
+					local st = route.stops[i]
+					if self.markedStops[st] and not st.corpse then
+						if active then table.insert(removed, PublicStop(st)) end
+						table.remove(route.stops, i)
+					end
+				end
+				if active and #removed > 0 then
+					RebuildRoute()
+					for _, public in ipairs(removed) do Fire("STOP_REMOVED", public) end
+				end
+			end
+		end
+		for _, route in ipairs(routes) do DeleteRoute(route, true) end
+		RefreshPins()
+		Print(L.SELECT_DELETED:format(#routes, stopCount))
+		self:SetSelecting(false)
+	end
+
+	f.DeleteMarked:SetScript("OnClick", function(self)
+		local routes, stops, inRoutes = Marked(f)
+		local text
+		if #routes > 0 and stops > 0 then
+			text = L.SELECT_CONFIRM_BOTH:format(#routes, inRoutes, stops)
+		elseif #routes > 0 then
+			text = L.SELECT_CONFIRM_ROUTES:format(#routes, inRoutes)
+		else
+			text = L.SELECT_CONFIRM_STOPS:format(stops)
+		end
+		for _, route in ipairs(routes) do
+			if route.shared then text = text .. "\n" .. L.ROUTE_DELETE_SHARED break end
+		end
+		Confirm(text, L.ROUTE_DELETE_YES, function() f:DeleteSelected() end, self)
+	end)
+
+	-- Estado de las casillas "todas", el botón de borrar y el de entrar/salir
+	-- results: las rutas que se ven; stops: las paradas de la ruta que se ve
+	function f:RefreshSelection(results, stops)
+		local sel = self.selecting
+		self.SelectButton:SetText(sel and L.SELECT_DONE or L.SELECT_START)
+		self.AllRoutes:SetShown(sel)
+		self.AllStops:SetShown(sel and #stops > 0)
+		self.DeleteMarked:SetShown(sel)
+		-- "Rutas" y el nombre de la ruta se apartan para dejar sitio a su casilla
+		routesTitle:SetPoint("LEFT", f, "TOPLEFT", sel and 40 or 24, -87)
+		self.RouteName:SetPoint("TOPLEFT", (sel and #stops > 0) and 248 or 230, -79)
+		if not sel then return end
+		-- Rutas visibles (sin la temporal)
+		local on, off = false, false
+		for _, res in ipairs(results) do
+			if not res.route.quick then
+				if self.markedRoutes[res.route] then on = true else off = true end
+			end
+		end
+		SetTriState(self.AllRoutes, (on and off) and "some" or (on and "all" or "none"))
+		self.AllRoutes.visible = results
+		-- Paradas visibles: todas, o al buscar, las que coinciden
+		on, off = false, false
+		local visible = {}
+		for i, st in ipairs(stops) do
+			local row = self.rows[i]
+			if not st.corpse and (not self.filtering or (row and row.match)) then
+				table.insert(visible, st)
+				if self.markedStops[st] then on = true else off = true end
+			end
+		end
+		SetTriState(self.AllStops, (on and off) and "some" or (on and "all" or "none"))
+		self.AllStops.visible = visible
+		local routes, stopCount = Marked(self)
+		local total = #routes + stopCount
+		self.DeleteMarked:SetText(L.SELECT_DELETE:format(total))
+		SetButtonEnabled(self.DeleteMarked, total > 0)
+	end
+
+	f.AllRoutes:SetScript("OnClick", function(self)
+		local mark = false
+		for _, res in ipairs(self.visible or {}) do
+			if not res.route.quick and not f.markedRoutes[res.route] then mark = true break end
+		end
+		for _, res in ipairs(self.visible or {}) do
+			if not res.route.quick then f.markedRoutes[res.route] = mark or nil end
+		end
+		f:Refresh()
+	end)
+	f.AllStops:SetScript("OnClick", function(self)
+		local mark = false
+		for _, st in ipairs(self.visible or {}) do
+			if not f.markedStops[st] then mark = true break end
+		end
+		for _, st in ipairs(self.visible or {}) do f.markedStops[st] = mark or nil end
+		f:Refresh()
+	end)
+
 	-- results: las rutas que se ven, cada una con { route, nameMatch, stopMatches }
 	function f:RefreshRoutes(results, selected)
 		-- La Ruta temporal va la primera y separada de las guardadas por una línea
@@ -4109,6 +4353,17 @@ local function CreateManager()
 			end
 			row.Dot:Paint()
 			row.Selected:SetShown(res.route == selected)
+			-- Modo selección: casilla delante (la flecha y el nombre se apartan)
+			row.listIndex = i
+			local check = self.selecting and not res.route.quick
+			row.Check:SetShown(check)
+			row.Check:SetChecked(check and self.markedRoutes[res.route] or false)
+			local shift = self.selecting and 18 or 0
+			row.Dot:ClearAllPoints()
+			row.Dot:SetPoint("LEFT", 2 + shift, 0)
+			row.Name:ClearAllPoints()
+			row.Name:SetPoint("LEFT", 20 + shift, 0)
+			row.Name:SetPoint("RIGHT", row.Count, "LEFT", -4, 0)
 			row:Show()
 		end
 		for k = #results + 1, #self.routeRows do self.routeRows[k]:Hide() end
@@ -4192,9 +4447,9 @@ local function CreateManager()
 			if not st.corpse then shareable = true break end
 		end
 		SetButtonEnabled(self.Share, shareable)
-		self.Shared:SetShown(not nothing and not current)
+		self.Shared:SetShown(not nothing and not current and not self.selecting)
 		self.Shared:SetChecked(route.shared == true)
-		self.Circular:SetShown(not nothing and not current)
+		self.Circular:SetShown(not nothing and not current and not self.selecting)
 		self.Circular:SetChecked(route.circular == true)
 		-- Todas las paradas de la ruta, en su orden; las que coinciden, resaltadas
 		local shown = 0
@@ -4223,6 +4478,12 @@ local function CreateManager()
 			row.Zone:SetText(string.format("%s (%.1f, %.1f)", st.zone or "?", (st.x or 0) * 100, (st.y or 0) * 100))
 			row.Desc:SetText(st.desc or "")
 			row:Layout(st.desc ~= nil)
+			-- Modo selección: casilla en vez del asa (tu cadáver no se marca)
+			row.match = match
+			local check = self.selecting and not st.corpse
+			row.Check:SetShown(check)
+			row.Check:SetChecked(check and self.markedStops[st] or false)
+			row.Handle:SetShown(not self.selecting)
 			row:Show()
 		end
 		for k = shown + 1, #self.rows do self.rows[k]:Hide() end
@@ -4242,7 +4503,8 @@ local function CreateManager()
 		else
 			self.Empty:Hide()
 		end
-		self.Hint:SetText(L.MANAGER_HINT)
+		self.Hint:SetText(self.selecting and L.SELECT_HINT or L.MANAGER_HINT)
+		self:RefreshSelection(results, stops)
 	end
 
 	f:HookScript("OnShow", function(self)
@@ -4257,7 +4519,8 @@ local function CreateManager()
 		end)
 	end
 	-- Al cerrar la ventana, también la confirmación que hubiera abierta
-	f:SetScript("OnHide", function() if confirmBox then confirmBox:Hide() end end)
+	-- (HookScript: SetScript borraría el gancho que limpia el modo selección)
+	f:HookScript("OnHide", function() if confirmBox then confirmBox:Hide() end end)
 	-- Las ventanas nuevas nacen visibles: la dejamos oculta hasta que se abra
 	f:Hide()
 	return f
