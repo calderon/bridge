@@ -10,7 +10,7 @@
 # x-release-please-end
 ## Category: Map
 ## X-Curse-Project-ID: 1826744
-## OptionalDeps: AzerothGPS, GatherMate2, Leatrix_Maps, MapScout, Questie, TomTom
+## OptionalDeps: AzerothGPS, EasyFind, EasyFind_GPS, GatherMate2, Leatrix_Maps, MapScout, Questie, TomTom
 ## SavedVariables: BridgeSharedDB
 ## SavedVariablesPerCharacter: BridgeAddonDB
 

@@ -649,9 +649,11 @@ end
 
 local UpdateCompassShown -- más abajo (brújula)
 local SyncMapScout -- más abajo (MapScout)
+local EasyFindGPS = {} -- más abajo (EasyFind GPS)
 local function RefreshPins()
 	if UpdateCompassShown then UpdateCompassShown() end
 	if SyncMapScout then SyncMapScout() end
+	if EasyFindGPS.Sync then EasyFindGPS.Sync() end
 	for provider in pairs(providers) do
 		if provider:GetMap() then provider:RefreshAllData() end
 	end
@@ -4752,6 +4754,19 @@ local function CreateMapButton()
 				toggle = function() DB.askName = DB.askName == false end,
 			},
 		}
+		-- Con EasyFind GPS cargado: guiar con él (después de la brújula)
+		if EasyFindGPS.Available() then
+			for i, it in ipairs(items) do
+				if it.text == L.MENU_COMPASS then
+					table.insert(items, i + 1, {
+						text = L.MENU_EASYFIND, check = true,
+						checked = function() return DB.easyFindGPS end,
+						toggle = function() EasyFindGPS.Toggle() end,
+					})
+					break
+				end
+			end
+		end
 		ShowMenu(self, items, function(menu) menu:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 2) end) -- hacia arriba
 	end)
 	button:SetScript("OnEnter", function(self)
@@ -5304,6 +5319,159 @@ do
 	end
 end
 
+
+---------------------------------------------------------------------------
+-- EasyFind GPS (opcional, DB.easyFindGPS): con su API pública (EasyFind.API, acciones
+-- "gps") le mandamos lo que queda de la ruta elegida como un solo viaje, tu cadáver
+-- primero, y él calcula el camino y guía. Le llegan todas las paradas.
+-- Solo se le vuelve a mandar si cambia algo más que las primeras paradas ya alcanzadas:
+-- esas ya las deja atrás él solo al llegar. Si pones una ruta tuya en EasyFind, Bridge no
+-- la toca hasta que cambie la suya; y solo borra la de EasyFind si era la que le mandó.
+---------------------------------------------------------------------------
+
+do
+	local sent         -- claves de las paradas que le mandamos la última vez
+	local ours = false -- la ruta que lleva EasyFind es la que le mandamos
+	local expecting    -- lo mandado, hasta que EasyFind diga que tiene la ruta
+	local clearing = false
+	local pending = false
+	local BIG_TRIP = 10 -- paradas a partir de las que se avisa en el chat
+
+	local function Api()
+		local api = type(EasyFind) == "table" and EasyFind.API
+		if type(api) ~= "table" or type(api.CallAction) ~= "function" or type(api.HasAction) ~= "function" then return end
+		local ok, has = pcall(api.HasAction, "gps", "navigateTrip")
+		if ok and has then return api end
+	end
+
+	function EasyFindGPS.Available()
+		return Api() ~= nil
+	end
+
+	-- Lo que EasyFind debería llevar: tu cadáver, y el destino elegido (modo TomTom) o lo
+	-- que queda de la ruta
+	local function Wanted()
+		local list = {}
+		local corpse = CorpseStop()
+		if corpse then list[1] = corpse end
+		local _, target = Destination()
+		if target then
+			list[#list + 1] = target
+			return list
+		end
+		for _, st in ipairs(Stops()) do
+			if not st.reached and not st.corpse then list[#list + 1] = st end
+		end
+		return list
+	end
+
+	local function Key(st)
+		return string.format("%s:%s:%.4f:%.4f", tostring(st.id), tostring(st.mapID), st.x or 0, st.y or 0)
+	end
+
+	-- ¿keys es lo mandado sin algunas de las primeras? (las alcanzadas)
+	local function OnlyReached(keys)
+		if not sent or #keys == 0 or #keys > #sent then return false end
+		local off = #sent - #keys
+		for i = 1, #keys do
+			if keys[i] ~= sent[i + off] then return false end
+		end
+		return true
+	end
+
+	local function Clear(api)
+		if ours then
+			clearing = true
+			pcall(api.CallAction, "gps", "clear")
+			clearing = false
+		end
+		ours, expecting = false, nil
+	end
+
+	local function Send()
+		pending = false
+		local api = Api()
+		if not api then return end
+		if not DB.easyFindGPS then
+			Clear(api)
+			sent = nil
+			return
+		end
+		local list = Wanted()
+		local keys = {}
+		for i, st in ipairs(list) do keys[i] = Key(st) end
+		if OnlyReached(keys) then
+			sent = keys
+			return
+		end
+		sent = keys
+		if #list == 0 then
+			Clear(api)
+			return
+		end
+		local trip = {}
+		for i, st in ipairs(list) do
+			-- Sin su sonido de llegada: el aviso es el de Bridge
+			trip[i] = { name = st.name or "?", mapID = st.mapID, x = st.x, y = st.y, quietArrival = true }
+		end
+		-- La ruta anterior fuera mientras se calcula la nueva (si no, se queda en gris)
+		local okDest, current = pcall(api.CallAction, "gps", "destination")
+		if okDest and current then
+			clearing = true
+			pcall(api.CallAction, "gps", "clear")
+			clearing = false
+		end
+		expecting = { count = #trip, names = {}, t = debugprofilestop() }
+		for _, d in ipairs(trip) do expecting.names[d.name] = true end
+		-- Las rutas grandes tardan unos segundos: se avisa (las pequeñas salen casi al momento)
+		if #trip >= BIG_TRIP then Print(L.EASYFIND_PLANNING:format(#trip)) end
+		local ok, planned = pcall(api.CallAction, "gps", "navigateTrip", trip, { quiet = true })
+		if not (ok and planned) then
+			expecting = nil
+			Print(L.EASYFIND_FAILED)
+		end
+	end
+
+	-- Muchos cambios seguidos (llegar, quitar varias...): se manda una sola vez
+	function EasyFindGPS.Sync()
+		if pending or not DB then return end
+		pending = true
+		C_Timer.After(0.3, Send)
+	end
+
+	-- Activar o desactivar la opción: se manda todo otra vez (o se borra la nuestra)
+	function EasyFindGPS.Toggle()
+		DB.easyFindGPS = not DB.easyFindGPS
+		sent = nil
+		Print(DB.easyFindGPS and L.EASYFIND_ON or L.EASYFIND_OFF)
+		EasyFindGPS.Sync()
+	end
+
+	-- Sus eventos: saber si la ruta que lleva es la nuestra
+	function EasyFindGPS.Start()
+		local api = Api()
+		if not (api and type(api.On) == "function") then return end
+		pcall(api.On, "gps", "routeStarted", function(dest)
+			local name = type(dest) == "table" and dest.name
+			if expecting and name and expecting.names[name] then
+				ours = true
+				local secs = (debugprofilestop() - expecting.t) / 1000
+				if expecting.count >= BIG_TRIP then
+					Print(L.EASYFIND_READY:format(secs))
+				elseif DB.debug then
+					Print(L.DEBUG_EASYFIND_PLANNED:format(expecting.count, secs))
+				end
+			else
+				ours = false -- una ruta tuya en EasyFind
+			end
+			expecting = nil
+		end)
+		pcall(api.On, "gps", "routeCleared", function()
+			if not clearing then ours, expecting = false, nil end
+		end)
+		EasyFindGPS.Sync()
+	end
+end
 
 ---------------------------------------------------------------------------
 -- Paradas compartidas por otros jugadores que tienen Bridge
@@ -6091,6 +6259,7 @@ f:SetScript("OnEvent", function(_, event, name)
 		StartMinimapPins()
 		StartCorpseWatch()
 		StartSharing()
+		EasyFindGPS.Start()
 		Print(L.LOADED:format(VERSION))
 		-- Con EasyFind GPS, Mayús en vez de Alt (se avisa una vez, si no has elegido tecla)
 		if not DB.mapKey and not DB.mapKeyNotice and MapKey.EasyFindGPS() then
