@@ -109,6 +109,7 @@ local L = {
 	IMPORT_REPEATED = "%d repeated",
 	IMPORT_BAD = "%d lines not understood",
 	MANAGER_EMPTY = "This route has no stops yet. Alt+click on the map to add one.",
+	MANAGER_EMPTY_SHIFT = "This route has no stops yet. Shift+click on the map to add one.",
 	MANAGER_NO_MATCH = "No routes or stops match the search.",
 	SEARCH_ROUTE = "%d route",
 	SEARCH_ROUTES = "%d routes",
@@ -134,6 +135,10 @@ local L = {
 	CORPSE = "Your corpse",
 	CORPSE_ADDED = "Your corpse is now the first stop. It will go away when you resurrect.",
 	MENU_UNITS = "Units",
+	MENU_MAP_KEY = "Key for stops on the map",
+	MAP_KEY_ALT = "Alt+click",
+	MAP_KEY_SHIFT = "Shift+click",
+	MAP_KEY_EASYFIND = "EasyFind GPS is loaded and Alt+click on the map also starts its directions, so Bridge uses Shift instead: Shift+click adds or removes a stop, Shift+drag moves it, Shift+right-click opens its menu and Ctrl+Shift+click goes only there. You can change it in Bridge's menu (Key for stops on the map).",
 	UNITS_YARDS = "Yards",
 	UNITS_METERS = "Meters",
 	ARRIVED = "You have arrived at %s.",
@@ -230,6 +235,7 @@ local L = {
 	HELP_VERSION = "show the installed version",
 	HELP_DEV = "For development: /bridge diag, /bridge debug, /bridge %s",
 	HELP_MAP = "On the map: Alt+click adds a stop, Alt+Shift+click goes only to that point.",
+	HELP_MAP_SHIFT = "On the map: Shift+click adds a stop, Ctrl+Shift+click goes only to that point.",
 }
 
 -- Palabras de los comandos: siempre en inglés, en todos los idiomas.
@@ -339,6 +345,7 @@ if locale == "esES" or locale == "esMX" then
 	L.IMPORT_REPEATED = "%d repetidas"
 	L.IMPORT_BAD = "%d líneas no entendidas"
 	L.MANAGER_EMPTY = "Esta ruta aún no tiene paradas. Alt+clic en el mapa para añadir una."
+	L.MANAGER_EMPTY_SHIFT = "Esta ruta aún no tiene paradas. Mayús+clic en el mapa para añadir una."
 	L.MANAGER_NO_MATCH = "Ninguna ruta ni parada coincide con la búsqueda."
 	L.SEARCH_ROUTE = "%d ruta"
 	L.SEARCH_ROUTES = "%d rutas"
@@ -364,6 +371,10 @@ if locale == "esES" or locale == "esMX" then
 	L.CORPSE = "Tu cadáver"
 	L.CORPSE_ADDED = "Tu cadáver es ahora la primera parada. Se quitará al resucitar."
 	L.MENU_UNITS = "Unidades"
+	L.MENU_MAP_KEY = "Tecla para las paradas en el mapa"
+	L.MAP_KEY_ALT = "Alt+clic"
+	L.MAP_KEY_SHIFT = "Mayús+clic"
+	L.MAP_KEY_EASYFIND = "EasyFind GPS está cargado y Alt+clic en el mapa también inicia su camino, así que Bridge usa Mayús: Mayús+clic añade o quita una parada, Mayús+arrastrar la mueve, Mayús+clic derecho abre su menú y Ctrl+Mayús+clic va solo ahí. Puedes cambiarlo en el menú de Bridge (Tecla para las paradas en el mapa)."
 	L.UNITS_YARDS = "Yardas"
 	L.UNITS_METERS = "Metros"
 	L.ARRIVED = "Has llegado a %s."
@@ -456,6 +467,7 @@ if locale == "esES" or locale == "esMX" then
 	L.HELP_VERSION = "ver la versión instalada"
 	L.HELP_DEV = "Para desarrollo: /bridge diag, /bridge debug, /bridge %s"
 	L.HELP_MAP = "En el mapa: Alt+clic añade una parada, Alt+Mayús+clic va solo a ese punto."
+	L.HELP_MAP_SHIFT = "En el mapa: Mayús+clic añade una parada, Ctrl+Mayús+clic va solo a ese punto."
 
 end
 
