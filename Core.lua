@@ -26,9 +26,15 @@ local VERSION = "3.3.0" -- x-release-please-version
 local PIN_TEXTURE = "Interface\\AddOns\\Bridge\\Media\\pin"
 local PIN_TEXTURE_HOVER = "Interface\\AddOns\\Bridge\\Media\\pin_hover"
 
+-- Lo que habla con MapScout (más abajo: Sync, Start, Highlight, Clear). lit: las paradas
+-- encendidas mientras el ratón está sobre un resultado de MapScout en ese sitio.
+local MapScoutLink = { lit = {} }
+
 -- Aspecto de un marcador: pin verde con su número
 -- Ya alcanzada en el recorrido: en gris (sin color y algo transparente) hasta reiniciar
+-- Encendido (hover): con el ratón encima, el destino elegido o un resultado de MapScout ahí
 local function ApplyLook(icon, label, stop, number, hover)
+	hover = hover or (stop ~= nil and MapScoutLink.lit[stop] == true)
 	icon:SetTexture(hover and PIN_TEXTURE_HOVER or PIN_TEXTURE)
 	label:SetText(number or "")
 	local reached = stop and stop.reached and true or false
@@ -648,7 +654,6 @@ end
 ---------------------------------------------------------------------------
 
 local UpdateCompassShown -- más abajo (brújula)
-local MapScoutLink = {} -- más abajo (MapScout: Sync, Start, Highlight, Clear)
 local EasyFindGPS = {} -- más abajo (EasyFind GPS)
 local function RefreshPins()
 	if UpdateCompassShown then UpdateCompassShown() end
@@ -5798,6 +5803,71 @@ do
 		pcall(api.ClearHighlight)
 	end
 
+	-- Al revés: el ratón sobre un resultado de MapScout enciende las paradas de la ruta
+	-- elegida que hay en ese sitio (en el mapa y el minimapa): la propia parada si el
+	-- resultado es de Bridge, todas las de una ruta, o las que estén a LIGHT_YARDS de su
+	-- punto o de alguno de sus puntos (una veta, una hierba). La ruta no cambia.
+	local LIGHT_YARDS = 10
+
+	local function LitBy(result)
+		local lit = {}
+		local id = type(result.id) == "string" and result.id or ""
+		if result.provider == "bridge" then
+			local routeId, stopId = id:match("^s(.-):(.+)$")
+			routeId = routeId or id:match("^r(.+)$")
+			for _, route in ipairs(AllRoutes()) do
+				if tostring(route.id) == routeId then
+					for _, st in ipairs(route.stops) do
+						if not stopId or tostring(st.id) == stopId then lit[st] = true end
+					end
+				end
+			end
+			return lit
+		end
+		local points = {}
+		local function Add(mapID, x, y)
+			if not (mapID and x and y) then return end
+			local cont, wx, wy = ToWorld(mapID, x, y)
+			if cont then points[#points + 1] = { cont, wx, wy } end
+		end
+		Add(result.mapID, result.x, result.y)
+		for _, list in ipairs(type(result.spots) == "table" and result.spots or {}) do
+			local p = type(list.points) == "table" and list.points or {}
+			for i = 1, #p - 1, 2 do Add(list.mapID, p[i], p[i + 1]) end
+		end
+		local max = LIGHT_YARDS * LIGHT_YARDS
+		for _, st in ipairs(Stops()) do
+			if st.wx and not st.corpse then
+				for _, p in ipairs(points) do
+					local dx, dy = p[2] - st.wx, p[3] - st.wy
+					if p[1] == st.cont and dx * dx + dy * dy <= max then
+						lit[st] = true
+						break
+					end
+				end
+			end
+		end
+		return lit
+	end
+
+	-- Los pines del mapa se pintan otra vez (los del minimapa ya se repintan solos)
+	local function Relight(lit)
+		MapScoutLink.lit = lit
+		for map in pairs(activePins) do
+			for _, pin in EachBridgePin(map) do pin:SetHighlighted(false) end
+		end
+	end
+
+	local function Listen(api)
+		if type(api.RegisterCallback) ~= "function" then return end
+		pcall(api.RegisterCallback, "Bridge", "RESULT_HOVER", function(_, result)
+			if DB and type(result) == "table" then Relight(LitBy(result)) end
+		end)
+		pcall(api.RegisterCallback, "Bridge", "RESULT_LEAVE", function()
+			if next(MapScoutLink.lit) then Relight({}) end
+		end)
+	end
+
 	function MapScoutLink.Start()
 		local api = MapScoutAPI
 		if provider or type(api) ~= "table" or type(api.RegisterProvider) ~= "function" then return end
@@ -5815,6 +5885,7 @@ do
 			OnEnable = function() C_Timer.After(0, Push) end,
 		})
 		if ok and type(result) == "table" then provider = result end
+		Listen(api)
 	end
 end
 
