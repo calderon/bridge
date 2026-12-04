@@ -4680,6 +4680,72 @@ local function CreateMapButton()
 	local selector = CreateRouteSelector(bar)
 	selector:SetPoint("LEFT", button, "RIGHT", 4, 0)
 
+	-- Botón "GPS" a la derecha del selector, solo con EasyFind GPS cargado: enciende o
+	-- apaga que EasyFind GPS te guíe por la ruta elegida. Botón propio de color liso (la
+	-- plantilla roja teñida de verde salía casi negra): verde vivo encendido, oscuro apagado.
+	local gps = CreateFrame("Button", "BridgeGPSButton", bar, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	gps:SetSize(40, 22)
+	gps:SetPoint("LEFT", selector, "RIGHT", 4, 0)
+	gps:RegisterForDrag("LeftButton")
+	gps:RegisterForClicks("LeftButtonUp")
+	if gps.SetBackdrop then
+		gps:SetBackdrop({
+			bgFile = "Interface\\Buttons\\WHITE8X8",
+			edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			edgeSize = 12,
+			insets = { left = 3, right = 3, top = 3, bottom = 3 },
+		})
+	end
+	local label = gps:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	label:SetPoint("CENTER", 0, 0)
+	label:SetText("GPS")
+	-- Al pasar el ratón se aclara un poco; al pulsar, las letras bajan un píxel
+	local light = gps:CreateTexture(nil, "HIGHLIGHT")
+	light:SetTexture("Interface\\Buttons\\WHITE8X8")
+	light:SetBlendMode("ADD")
+	light:SetVertexColor(1, 1, 1, 0.15)
+	light:SetPoint("TOPLEFT", 3, -3)
+	light:SetPoint("BOTTOMRIGHT", -3, 3)
+	gps:SetScript("OnMouseDown", function() label:SetPoint("CENTER", 1, -1) end)
+	gps:SetScript("OnMouseUp", function() label:SetPoint("CENTER", 0, 0) end)
+	function gps:Refresh()
+		local available = EasyFindGPS.Available()
+		self:SetShown(available)
+		bar:SetWidth(24 + 4 + 170 + (available and 4 + 40 or 0))
+		if not self.SetBackdropColor then return end
+		if DB.easyFindGPS then
+			self:SetBackdropColor(0.12, 0.55, 0.12, 1) -- encendido: verde vivo, letras blancas
+			self:SetBackdropBorderColor(0.55, 1, 0.55)
+			label:SetTextColor(1, 1, 1)
+		else
+			self:SetBackdropColor(0.05, 0.28, 0.05, 1) -- apagado: verde oscuro
+			self:SetBackdropBorderColor(0.4, 0.55, 0.4)
+			label:SetTextColor(0.75, 0.85, 0.75)
+		end
+	end
+	local function GPSTooltip(self)
+		GameTooltip:SetOwner(self, "ANCHOR_NONE")
+		GameTooltip:ClearAllPoints()
+		GameTooltip:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 2)
+		GameTooltip:SetText(L.MENU_EASYFIND)
+		if DB.easyFindGPS then
+			GameTooltip:AddLine(L.GPS_TIP_ON, 0.2, 1, 0.2, true)
+		else
+			GameTooltip:AddLine(L.GPS_TIP_OFF, 0.6, 0.6, 0.6, true)
+		end
+		GameTooltip:AddLine(L.GPS_TIP_CLICK, 1, 1, 1)
+		GameTooltip:AddLine(L.BUTTON_TIP_DRAG, 0.8, 0.8, 0.8)
+		GameTooltip:Show()
+	end
+	gps:SetScript("OnClick", function(self)
+		if bar.dragging then bar.dragging = false; return end -- justo después de arrastrar
+		EasyFindGPS.Toggle()
+		self:Refresh()
+		if GameTooltip:GetOwner() == self then GPSTooltip(self) end
+	end)
+	gps:SetScript("OnEnter", GPSTooltip)
+	gps:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
 	-- Brillo verde para el modo ruta: una copia verde del icono que late encima
 	local glow = button:CreateTexture(nil, "OVERLAY")
 	glow:SetTexture(ICON)
@@ -4718,24 +4784,22 @@ local function CreateMapButton()
 		}
 		button:Place()
 	end
-	for _, b in ipairs({ button, selector }) do
+	for _, b in ipairs({ button, selector, gps }) do
 		b:SetScript("OnDragStart", DragStart)
 		b:SetScript("OnDragStop", DragStop)
 	end
 	button:Place()
+	gps:Refresh()
 	WorldMapFrame:HookScript("OnShow", function()
 		button:Place()
 		selector:Refresh()
+		gps:Refresh()
 	end)
 
 	-- Clic: el menú de opciones, hacia arriba
 	SetMenuClick(button, bar, function(self)
-		local items = {
-			{ text = "Bridge", title = true },
-			{ text = routeMode and L.MENU_ROUTE_MODE_OFF or L.MENU_ROUTE_MODE_ON, func = function() SetRouteMode(not routeMode) end },
-			{ text = L.MENU_MANAGE, func = function() ToggleManager() end },
-			{ text = L.MENU_STOP_GUIDING, disabled = not Destination(), func = function() ToggleDestination(nil) end },
-			{ text = L.MENU_CLEAR_STOPS, disabled = TemporaryStopCount() == 0, func = function() ConfirmClearTemporary(button) end },
+		-- Ajustes: teclas, unidades y casillas
+		local settings = {
 			{ text = L.MENU_MAP_KEY, sub = {
 				{ text = L.MAP_KEY_ALT, check = true,
 					checked = function() return MapKey.Get() == "alt" end,
@@ -4757,30 +4821,30 @@ local function CreateMapButton()
 				checked = function() return DB.showCompass end,
 				toggle = function() DB.showCompass = not DB.showCompass; UpdateCompassShown() end,
 			},
-			{
-				text = L.MENU_ARRIVAL, check = true,
-				checked = function() return DB.arrivalBanner ~= false end,
-				toggle = function() DB.arrivalBanner = DB.arrivalBanner == false end,
-			},
-			{
-				text = L.MENU_ASK_NAME, check = true,
-				checked = function() return DB.askName ~= false end,
-				toggle = function() DB.askName = DB.askName == false end,
-			},
 		}
-		-- Con EasyFind GPS cargado: guiar con él (después de la brújula)
-		if EasyFindGPS.Available() then
-			for i, it in ipairs(items) do
-				if it.text == L.MENU_COMPASS then
-					table.insert(items, i + 1, {
-						text = L.MENU_EASYFIND, check = true,
-						checked = function() return DB.easyFindGPS end,
-						toggle = function() EasyFindGPS.Toggle() end,
-					})
-					break
-				end
-			end
+		table.insert(settings, {
+			text = L.MENU_ARRIVAL, check = true,
+			checked = function() return DB.arrivalBanner ~= false end,
+			toggle = function() DB.arrivalBanner = DB.arrivalBanner == false end,
+		})
+		table.insert(settings, {
+			text = L.MENU_ASK_NAME, check = true,
+			checked = function() return DB.askName ~= false end,
+			toggle = function() DB.askName = DB.askName == false end,
+		})
+		-- Compartir la ruta elegida en el mapa (como en Gestionar rutas), si tiene paradas
+		local chosen = ChosenRoute()
+		local hasStops = false
+		for _, st in ipairs(chosen.stops) do
+			if not st.corpse then hasStops = true break end
 		end
+		local items = {
+			{ text = "Bridge", title = true },
+			{ text = routeMode and L.MENU_ROUTE_MODE_OFF or L.MENU_ROUTE_MODE_ON, func = function() SetRouteMode(not routeMode) end },
+			{ text = L.MENU_MANAGE, func = function() ToggleManager() end },
+			{ text = L.ROUTE_SHARE, disabled = not hasStops, sub = hasStops and ShareChannels(chosen, ShareRoute) or nil },
+			{ text = L.MENU_SETTINGS, sub = settings },
+		}
 		ShowMenu(self, items, function(menu) menu:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 2) end) -- hacia arriba
 	end)
 	button:SetScript("OnEnter", function(self)

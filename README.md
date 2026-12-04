@@ -87,7 +87,7 @@ When you add a stop, a small box shows a suggested name: **Enter** accepts it (o
 
 > On Mac, **Ctrl** is the Control key (⌃), not Command (⌘). `Ctrl + click` places the game's own map pin, which Bridge leaves alone.
 
-> You can use **Shift** instead of Alt (Bridge menu ▸ **Key for stops on the map**): Shift + click adds or removes a stop, Shift + drag moves it, Shift + right-click opens its menu and **Ctrl + Shift + click** goes only to that point. With EasyFind GPS loaded, Bridge uses Shift unless you choose otherwise, because Alt + click on the map also starts EasyFind's directions.
+> You can use **Shift** instead of Alt (Bridge menu ▸ **Settings** ▸ **Keys**): Shift + click adds or removes a stop, Shift + drag moves it, Shift + right-click opens its menu and **Ctrl + Shift + click** goes only to that point. With EasyFind GPS loaded, Bridge uses Shift unless you choose otherwise, because Alt + click on the map also starts EasyFind's directions.
 
 #### Route selector and Bridge button
 
@@ -111,16 +111,15 @@ Bridge's menu:
   * **Share route** (three dots, at the top right): sends the route to your party, raid, battleground, guild or the player you target. Players with Bridge see *Add this route: [name (N stops)]* in the chat; one click saves it as one of their saved routes (their chosen route does not change). Players without Bridge see where to get it. The link works until they reload or log out. Up to 100 stops; your corpse is not sent. The Temporary route is shared as *<character>'s route*.
   * Two more buttons at the top right: **Export route** (arrow going up) shows the route as a list of `/way` lines ready to copy (with the map number instead of the zone name, so it works in any game language; descriptions are not included). **Import stops** (arrow going down) opens a box where you can paste many `/way` lines at once into the route shown in the window: each one becomes a stop, in order (with or without `/way` in front). Lines repeating a stop you already have are skipped, and you can tick a box to clear the route's stops first, or **Import as a new route** (if the text starts with `# Bridge: <name>`, as exported routes do, that name is suggested and the box is ticked for you). Lines starting with `#` are ignored.
   * **Esc** closes this window (not the map). If you opened it with the map open, it also closes when the map closes (for example, when you open the character sheet).
-* **Back to the route**: when you clicked a stop to be guided to it, go back to the route.
-* **Empty Temporary route** (it asks first). Saved routes are never emptied from here, and your corpse stays.
-* **Key for stops on the map** ▸ **Alt+click** or **Shift+click** (see Usage). Alt by default; Shift if EasyFind GPS is loaded.
-* **Units** ▸ **Yards** or **Meters**. Meters by default (yards if the game is in US English).
-* **Show compass** (off by default).
-* **Guide with EasyFind GPS** (only with EasyFind GPS loaded; off by default): EasyFind GPS guides you along the route chosen on the map (see Synergies).
-* **Arrival notice** (on by default): the banner, the chat line and the sound. Turn it off to reach stops silently: the route still advances.
-* **Ask for a name when adding** (on by default). The box also has an optional **Description** field (Tab to move to it); the description shows in the stop's tooltip on the map and the minimap. You can add or change it later with **Edit name and description**.
+* **Share route** ▸ party, raid, battleground, guild or your target: shares the route chosen on the map, as **Share route** in Manage routes does.
+* **Settings** ▸
+  * **Keys** ▸ **Alt+click** or **Shift+click** (see Usage). Alt by default; Shift if EasyFind GPS is loaded.
+  * **Units** ▸ **Yards** or **Meters**. Meters by default (yards if the game is in US English).
+  * **Show compass** (off by default).
+  * **Show notices** (on by default): the arrival banner, the chat line and the sound at each stop. Turn it off to reach stops silently: the route still advances.
+  * **Ask for a name when adding** (on by default). The box also has an optional **Description** field (Tab to move to it); the description shows in the stop's tooltip on the map and the minimap. You can add or change it later with **Edit name and description**.
 
-To move both buttons: **Shift + drag** either of them (`/bridge button reset` puts them back).
+To move these buttons: **Shift + drag** any of them (`/bridge button reset` puts them back).
 
 #### Compass and arrival
 
@@ -179,7 +178,7 @@ Bridge works on its own, but it gets along with these addons:
   * With AzerothGPS running, Bridge draws nothing on the minimap or in its windows: AzerothGPS already marks the stops. It is also the one that detects when you arrive.
   * ⚠️ **Limitation:** information only flows from Bridge to AzerothGPS. AzerothGPS does not let other addons read its route, so if you remove a stop from the AzerothGPS map, Bridge won't know. Always remove them from the world map or the Manage routes window.
 * **EasyFind GPS**: its Alt + click on the map starts its directions, and it has no option to turn that off. So that one click doesn't do both things, Bridge uses **Shift** for its stops while EasyFind GPS is loaded (you can change it in Bridge's menu).
-  * With **Guide with EasyFind GPS** on (Bridge's menu), it gets every stop still to reach on the route chosen on the map as one trip, your corpse first, and finds the way and guides you. Changing the route or choosing another one updates it; on a circular route, each new lap is sent again. Big routes take a few seconds to plan (about 4 s for 100 stops), without freezing the game.
+  * With the **GPS** button on (next to the route selector on the map; it shows only with EasyFind GPS loaded, bright green when on, dark green when off; off by default), it gets every stop still to reach on the route chosen on the map as one trip, your corpse first, and finds the way and guides you. Changing the route or choosing another one updates it; on a circular route, each new lap is sent again. Big routes take a few seconds to plan (about 4 s for 100 stops), without freezing the game.
   * While EasyFind GPS guides you along Bridge's route, Bridge hides its compass so there is only one guide on screen; it comes back when the route ends or you turn the option off. Bridge's pins on the map and the minimap stay, and Bridge still notices when you reach each stop.
   * If you start a route of your own in EasyFind GPS, Bridge leaves it alone until you change something in Bridge, and only clears EasyFind's route when it was the one Bridge sent.
 * **TomTom**: using it together with Bridge is not recommended, because you would see points twice and each would keep its own list. You don't need it either: many addons (leveling guides, rare scanners…) send their points to TomTom. When TomTom is not enabled, Bridge picks up those points instead and adds them to the route chosen on the map, so those addons keep working just the same.
@@ -297,7 +296,7 @@ Al añadir una parada sale una cajita con un nombre propuesto: **Intro** acepta 
 
 > En Mac, **Ctrl** es la tecla Control (⌃), no Comando (⌘). `Ctrl + clic` pone el pin normal del juego, que Bridge no toca.
 
-> Puedes usar **Mayús** en vez de Alt (menú de Bridge ▸ **Tecla para las paradas en el mapa**): Mayús + clic añade o quita una parada, Mayús + arrastrar la mueve, Mayús + clic derecho abre su menú y **Ctrl + Mayús + clic** va solo a ese punto. Con EasyFind GPS cargado, Bridge usa Mayús salvo que elijas otra cosa, porque Alt + clic en el mapa también inicia el camino de EasyFind.
+> Puedes usar **Mayús** en vez de Alt (menú de Bridge ▸ **Ajustes** ▸ **Teclas**): Mayús + clic añade o quita una parada, Mayús + arrastrar la mueve, Mayús + clic derecho abre su menú y **Ctrl + Mayús + clic** va solo a ese punto. Con EasyFind GPS cargado, Bridge usa Mayús salvo que elijas otra cosa, porque Alt + clic en el mapa también inicia el camino de EasyFind.
 
 #### Selector de ruta y botón Bridge
 
@@ -321,16 +320,15 @@ El menú de Bridge:
   * **Compartir ruta** (tres puntos, arriba a la derecha): manda la ruta a tu grupo, banda, campo de batalla, hermandad o al jugador que tengas de objetivo. Quien tenga Bridge ve *Añade esta ruta: [nombre (N paradas)]* en el chat; con un clic se guarda entre sus rutas guardadas (su ruta elegida no cambia). Quien no lo tenga ve dónde conseguirlo. El enlace sirve hasta que recarga o sale del juego. Hasta 100 paradas; tu cadáver no se manda. La Ruta temporal se comparte como *Ruta de <personaje>*.
   * Otros dos botones arriba a la derecha: **Exportar ruta** (flecha hacia arriba) muestra la ruta como una lista de líneas `/way` lista para copiar (con el número de mapa en vez del nombre de la zona, para que sirva en cualquier idioma del juego; sin las descripciones). **Importar paradas** (flecha hacia abajo) abre un cuadro donde puedes pegar muchas líneas `/way` a la vez en la ruta que ves en la ventana: cada una se convierte en una parada, en orden (con o sin `/way` delante). Las líneas que repiten una parada que ya tienes se saltan, y puedes marcar una casilla para borrar antes las paradas de la ruta, o **Importar como ruta nueva** (si el texto empieza por `# Bridge: <nombre>`, como las rutas exportadas, se propone ese nombre y la casilla se marca sola). Las líneas que empiezan por `#` se ignoran.
   * **Esc** cierra esta ventana (no el mapa). Si la abriste con el mapa abierto, se cierra también cuando se cierra el mapa (por ejemplo, al abrir la hoja de personaje).
-* **Volver a la ruta**: si hiciste clic en una parada para ir a ella, vuelve a la ruta.
-* **Vaciar Ruta temporal** (pregunta antes). Desde aquí nunca se vacía una ruta guardada, y tu cadáver se queda.
-* **Tecla para las paradas en el mapa** ▸ **Alt+clic** o **Mayús+clic** (ver Uso). De entrada, Alt; Mayús si EasyFind GPS está cargado.
-* **Unidades** ▸ **Yardas** o **Metros**. De entrada, metros (yardas si el juego está en inglés de EE. UU.).
-* **Mostrar brújula** (desactivada de entrada).
-* **Guiar con EasyFind GPS** (solo con EasyFind GPS cargado; desactivado de entrada): EasyFind GPS te guía por la ruta elegida en el mapa (ver Sinergias).
-* **Aviso al llegar** (activado de entrada): el cartel, la línea en el chat y el sonido. Desactívalo para llegar a las paradas sin avisos: la ruta sigue avanzando.
-* **Pedir nombre al añadir** (activado de entrada). La caja tiene además un campo opcional de **Descripción** (Tab para pasar a él); la descripción sale en el tooltip de la parada en el mapa y el minimapa. Puedes añadirla o cambiarla después con **Editar nombre y descripción**.
+* **Compartir ruta** ▸ grupo, banda, campo de batalla, hermandad o tu objetivo: comparte la ruta elegida en el mapa, como **Compartir ruta** en Gestionar rutas.
+* **Ajustes** ▸
+  * **Teclas** ▸ **Alt+clic** o **Mayús+clic** (ver Uso). De entrada, Alt; Mayús si EasyFind GPS está cargado.
+  * **Unidades** ▸ **Yardas** o **Metros**. De entrada, metros (yardas si el juego está en inglés de EE. UU.).
+  * **Mostrar brújula** (desactivada de entrada).
+  * **Mostrar avisos** (activado de entrada): el cartel de llegada, la línea en el chat y el sonido en cada parada. Desactívalo para llegar a las paradas sin avisos: la ruta sigue avanzando.
+  * **Pedir nombre al añadir** (activado de entrada). La caja tiene además un campo opcional de **Descripción** (Tab para pasar a él); la descripción sale en el tooltip de la parada en el mapa y el minimapa. Puedes añadirla o cambiarla después con **Editar nombre y descripción**.
 
-Para mover los dos botones: **Mayús + arrastrar** cualquiera de ellos (`/bridge button reset` los devuelve a su sitio).
+Para mover estos botones: **Mayús + arrastrar** cualquiera de ellos (`/bridge button reset` los devuelve a su sitio).
 
 #### Brújula y llegada
 
@@ -389,7 +387,7 @@ Bridge funciona solo, pero se lleva bien con estos addons:
   * Con AzerothGPS activo, Bridge no dibuja nada en el minimapa ni en sus ventanas: AzerothGPS ya marca las paradas. También es él quien detecta que has llegado.
   * ⚠️ **Limitación:** la información solo va de Bridge a AzerothGPS. AzerothGPS no deja que otros addons lean su ruta, así que si quitas una parada desde el mapa de AzerothGPS, Bridge no se entera. Quítalas siempre desde el mapa del mundo o desde la ventana Gestionar rutas.
 * **EasyFind GPS**: su Alt + clic en el mapa inicia su camino, y no tiene opción para quitarlo. Para que un mismo clic no haga las dos cosas, Bridge usa **Mayús** para sus paradas mientras EasyFind GPS está cargado (puedes cambiarlo en el menú de Bridge).
-  * Con **Guiar con EasyFind GPS** activado (menú de Bridge), recibe como un solo viaje todas las paradas que te quedan de la ruta elegida en el mapa, tu cadáver primero, y busca el camino y te guía. Cambiar la ruta o elegir otra lo actualiza; en una ruta circular, cada vuelta nueva se le manda otra vez. Las rutas grandes tardan unos segundos en calcularse (unos 4 s para 100 paradas), sin congelar el juego.
+  * Con el botón **GPS** activado (junto al selector de ruta del mapa; solo sale con EasyFind GPS cargado, verde vivo si está activado, verde oscuro si no; desactivado de entrada), recibe como un solo viaje todas las paradas que te quedan de la ruta elegida en el mapa, tu cadáver primero, y busca el camino y te guía. Cambiar la ruta o elegir otra lo actualiza; en una ruta circular, cada vuelta nueva se le manda otra vez. Las rutas grandes tardan unos segundos en calcularse (unos 4 s para 100 paradas), sin congelar el juego.
   * Mientras EasyFind GPS te guía por la ruta de Bridge, Bridge esconde su brújula para que haya una sola guía en pantalla; vuelve cuando termina la ruta o desactivas la opción. Los pines de Bridge en el mapa y el minimapa se quedan, y Bridge sigue viendo cuándo llegas a cada parada.
   * Si empiezas una ruta tuya en EasyFind GPS, Bridge no la toca hasta que cambies algo en Bridge, y solo borra la ruta de EasyFind si era la que le mandó Bridge.
 * **TomTom**: no se recomienda usarlo junto con Bridge, porque verías los puntos repetidos y cada uno llevaría su propia lista. Tampoco hace falta: muchos addons (guías de subida de nivel, buscadores de raros…) mandan sus puntos a TomTom. Si TomTom no está activado, Bridge recoge esos puntos en su lugar y los añade a la ruta elegida en el mapa, así que esos addons siguen funcionando igual.
