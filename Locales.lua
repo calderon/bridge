@@ -115,6 +115,7 @@ local L = {
 	GM_ALL = "All",
 	GM_SELECTED = "Selected: %d nodes in %d zones",
 	GM_EMPTY = "GatherMate2 has no nodes yet.",
+	GM_CREATED = "Routes created from GatherMate2: %d, with %d stops in all.",
 	GM_TYPE_HERB = "Herbalism",
 	GM_TYPE_MINING = "Mining",
 	GM_TYPE_FISHING = "Fishing",
@@ -363,6 +364,7 @@ if locale == "esES" or locale == "esMX" then
 	L.GM_ALL = "Todo"
 	L.GM_SELECTED = "Seleccionados: %d nodos en %d zonas"
 	L.GM_EMPTY = "GatherMate2 aún no tiene nodos."
+	L.GM_CREATED = "Rutas creadas desde GatherMate2: %d, con %d paradas en total."
 	L.GM_TYPE_HERB = "Herboristería"
 	L.GM_TYPE_MINING = "Minería"
 	L.GM_TYPE_FISHING = "Pesca"

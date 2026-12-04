@@ -1224,7 +1224,8 @@ do
 		return n
 	end
 
-	function SortRoute(route)
+	-- quiet: sin mensaje en el chat (al crear muchas rutas de golpe se avisa una vez)
+	function SortRoute(route, quiet)
 		if not route then return end
 		local corpses, groups, conts, loose = {}, {}, {}, {}
 		for _, st in ipairs(route.stops) do
@@ -1271,7 +1272,7 @@ do
 		if active then RebuildRoute() end
 		RefreshPins()
 		if active then Fire("STOPS_REORDERED") end
-		Print(L.ROUTE_SORTED:format(route.name or "?"))
+		if not quiet then Print(L.ROUTE_SORTED:format(route.name or "?")) end
 		return true
 	end
 end
@@ -1808,6 +1809,54 @@ do
 		end
 	end
 
+	-- Crea una ruta por zona con los tipos marcados, ordenada en circuito corto. Las paradas se
+	-- montan aquí y no con AddStop: las rutas son nuevas (no se siguen) y así no se repintan
+	-- los pines por cada nodo. Devuelve la primera ruta creada.
+	local function CreateRoutes(zones)
+		local gm = GatherMateAddon()
+		if not gm then return nil end
+		local first, routes, stops = nil, 0, 0
+		for _, z in ipairs(zones or {}) do
+			local wanted = {}
+			for _, t in ipairs(z.types) do
+				if t.checked then
+					wanted[t.dbType] = wanted[t.dbType] or {}
+					wanted[t.dbType][t.nodeID] = t.name
+				end
+			end
+			local route
+			for dbType, ids in pairs(wanted) do
+				pcall(function()
+					for coord, nodeID in gm:GetNodesForZone(z.mapID, dbType, true) do
+						local name = ids[nodeID]
+						local x, y
+						if name then x, y = gm:DecodeLoc(coord) end
+						local zMap, zx, zy, zoneName
+						if x and y then zMap, zx, zy, zoneName = ToZone(z.mapID, x, y) end
+						if zMap then
+							route = route or NewRoute(UniqueRouteName(z.name))
+							local cont, wx, wy = ToWorld(zMap, zx, zy)
+							table.insert(route.stops, {
+								id = NewStopId(), name = name, zone = zoneName, mapID = zMap, x = zx, y = zy,
+								cont = cont, wx = wx, wy = wy, source = "gathermate",
+								line = string.format("/way %s %.1f %.1f %s", zoneName, zx * 100, zy * 100, name),
+							})
+							stops = stops + 1
+						end
+					end
+				end)
+			end
+			if route then
+				SortRoute(route, true)
+				routes = routes + 1
+				first = first or route
+			end
+		end
+		RefreshPins()
+		Print(L.GM_CREATED:format(routes, stops))
+		return first
+	end
+
 	local gmFrame
 	local function CreateFrameGM()
 		local f = CreateFrame("Frame", "BridgeGatherMateFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
@@ -1893,12 +1942,19 @@ do
 		cancel:SetText(CANCEL or "Cancel")
 		cancel:SetScript("OnClick", function() f:Hide() end)
 
-		-- Importar: llega en el siguiente paso (de momento solo se ve la lista)
+		-- Importar: una ruta nueva por cada zona con algo marcado
 		local import = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
 		import:SetSize(110, 24)
 		import:SetPoint("RIGHT", cancel, "LEFT", -8, 0)
 		import:SetText(L.IMPORT_BUTTON)
-		import:SetEnabled(false)
+		import:SetScript("OnClick", function()
+			local first = CreateRoutes(f.zones)
+			f:Hide()
+			if first and managerFrame then
+				managerFrame.selectedRouteId = first.id
+				if managerFrame:IsShown() then managerFrame:Refresh() end
+			end
+		end)
 		f.Import = import
 
 		local function NewRow(i)
@@ -1987,6 +2043,7 @@ do
 			self.AllCount:SetText(total)
 			self.Empty:SetShown(#self.zones == 0)
 			self.Selected:SetText(L.GM_SELECTED:format(nodes, zonesOn))
+			self.Import:SetEnabled(nodes > 0)
 		end
 
 		all:SetScript("OnClick", function()
