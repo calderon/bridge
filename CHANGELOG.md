@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.1.0](https://github.com/calderon/bridge/compare/v3.0.0...v3.1.0) (2026-12-04)
+
+
+### Features
+
+* click a stop on the map to be guided to it ([fc3c3d5](https://github.com/calderon/bridge/commit/fc3c3d50be85f09ed972e3b0d07404910edb9280)), closes [#147](https://github.com/calderon/bridge/issues/147)
+* find your routes and stops in MapScout's search ([329484c](https://github.com/calderon/bridge/commit/329484c638aac01072965f6aeccebdf59ec79892)), closes [#115](https://github.com/calderon/bridge/issues/115)
+
 ## [3.0.0](https://github.com/calderon/bridge/compare/v2.0.0...v3.0.0) (2026-12-03)
 
 
