@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.6.0](https://github.com/calderon/bridge/compare/v3.5.0...v3.6.0) (2026-12-05)
+
+
+### Features
+
+* put the route options in a menu in Manage routes ([3a53e78](https://github.com/calderon/bridge/commit/3a53e7876fac2134220bf010db0ba1c16450d710)), closes [#199](https://github.com/calderon/bridge/issues/199)
+* show fewer icons in the Manage routes header ([04fa183](https://github.com/calderon/bridge/commit/04fa18332a652b6637289853a522a29e1baaaf63)), closes [#198](https://github.com/calderon/bridge/issues/198)
+
 ## [3.5.0](https://github.com/calderon/bridge/compare/v3.4.1...v3.5.0) (2026-12-05)
 
 
