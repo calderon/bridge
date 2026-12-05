@@ -1667,6 +1667,16 @@ local function StopLink(s)
 	return link
 end
 
+-- Los datos de una parada en un mensaje de addon: quien tenga Bridge la recibe como
+-- parada (con la pregunta de si la quiere). También para los sitios que comparte
+-- MapScout (RESULT_SHARED). target: a quién se susurra (solo con channel = "WHISPER")
+-- En MapScoutLink y no como local: el archivo ya está en el límite de 200 locales.
+function MapScoutLink.SendStopData(s, channel, target)
+	if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return end
+	local payload = string.format("1\t%d\t%.4f\t%.4f\t%s", s.mapID, s.x, s.y, ((s.name or ""):gsub("\t", " ")))
+	pcall(C_ChatInfo.SendAddonMessage, "Bridge", payload:sub(1, 250), channel, target)
+end
+
 -- target: a quién se susurra (solo con channel = "WHISPER")
 local function ShareStop(s, channel, target)
 	local where = string.format("(%s %.1f, %.1f)", s.zone or "?", s.x * 100, s.y * 100)
@@ -1677,10 +1687,7 @@ local function ShareStop(s, channel, target)
 		pcall(SendChatMessage, msg, channel)
 	end
 	-- Quien tenga Bridge la recibe además como parada (con la pregunta de si la quiere)
-	if C_ChatInfo and C_ChatInfo.SendAddonMessage then
-		local payload = string.format("1\t%d\t%.4f\t%.4f\t%s", s.mapID, s.x, s.y, ((s.name or ""):gsub("\t", " ")))
-		pcall(C_ChatInfo.SendAddonMessage, "Bridge", payload:sub(1, 250), channel, target)
-	end
+	MapScoutLink.SendStopData(s, channel, target)
 	Print(L.STOP_SHARED:format(s.name))
 end
 
@@ -6128,6 +6135,15 @@ do
 						end
 					end
 				end
+			end
+		end)
+		-- Un sitio compartido desde MapScout ("Compartir con"): se mandan también sus
+		-- datos de parada por el mismo canal, como al compartir una parada de Bridge, y
+		-- a quien tenga Bridge le sale la pregunta de si la quiere. RESULT_SHARED es de
+		-- MapScout 1.2: con una anterior, RegisterCallback devuelve false y no pasa nada.
+		pcall(api.RegisterCallback, "Bridge", "RESULT_SHARED", function(_, _, place, channel, target)
+			if type(place) == "table" and place.mapID and place.x and place.y and type(channel) == "string" then
+				MapScoutLink.SendStopData(place, channel, target)
 			end
 		end)
 	end
