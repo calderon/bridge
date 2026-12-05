@@ -1167,14 +1167,6 @@ local function CopyStopToRoute(stop, to)
 	return copy
 end
 
--- ¿Se ha llegado ya a alguna parada de esta ruta?
-local function HasReached(route)
-	for _, st in ipairs(route.stops) do
-		if st.reached then return true end
-	end
-	return false
-end
-
 -- Reiniciar el recorrido: ninguna parada alcanzada. Si es la elegida, la brújula vuelve
 -- a la primera y AzerothGPS recibe otra vez la ruta entera.
 local function RestartRoute(route)
@@ -3946,30 +3938,6 @@ local function CreateManager()
 	end)
 	f.DuplicateRoute:SetPoint("LEFT", f.RenameRoute, "RIGHT", 4, 0)
 
-	-- Elegirla en el selector del mapa (apagado si ya es la elegida). La ruta marcada en
-	-- esta ventana y la del mapa son independientes.
-	f.ChooseOnMap = IconButton(f, "Interface\\Icons\\INV_Misc_Map_01", L.ROUTE_CHOOSE_ON_MAP, function()
-		ChooseRoute(f:Route()) -- refresca la ventana
-	end)
-
-	-- Reiniciar su recorrido (solo si ya se ha llegado a alguna parada)
-	f.RestartRoute = IconButton(f, "Interface\\Buttons\\UI-RefreshButton", L.ROUTE_RESTART, function()
-		RestartRoute(f:Route())
-		f:Refresh()
-	end)
-	f.RestartRoute:SetPoint("LEFT", f.DuplicateRoute, "RIGHT", 4, 0)
-
-	-- Ordenarla en un circuito corto (pregunta antes: el orden de ahora se pierde)
-	f.SortRoute = IconButton(f, "Interface\\Icons\\Ability_Rogue_Sprint", L.ROUTE_SORT, function(self)
-		local route = f:Route()
-		local text = L.ROUTE_SORT_CONFIRM:format(route.name or "?")
-		if HasReached(route) then text = text .. "\n" .. L.ROUTE_SORT_RESTARTS end
-		Confirm(text, L.ROUTE_SORT_YES, function()
-			Sorting.Sort(route)
-			f:Refresh()
-		end, self)
-	end)
-
 	-- Vaciar la Ruta temporal (pregunta antes; tu cadáver se queda)
 	f.ClearRoute = IconButton(f, "Interface\\Buttons\\UI-GroupLoot-Pass-Up", L.MENU_CLEAR_STOPS, function(self)
 		ConfirmClearTemporary(self, function() f:Refresh() end)
@@ -3990,10 +3958,10 @@ local function CreateManager()
 			end
 		end, self)
 	end)
-	f.DeleteRoute:SetPoint("LEFT", f.RestartRoute, "RIGHT", 4, 0)
+	f.DeleteRoute:SetPoint("LEFT", f.DuplicateRoute, "RIGHT", 4, 0)
 
 	-- Los iconos de la ruta, del mismo tamaño que los botones de importar y exportar
-	for _, icon in ipairs({ f.RenameRoute, f.DuplicateRoute, f.ChooseOnMap, f.RestartRoute, f.SortRoute, f.ClearRoute, f.DeleteRoute }) do
+	for _, icon in ipairs({ f.RenameRoute, f.DuplicateRoute, f.ClearRoute, f.DeleteRoute }) do
 		icon:SetSize(22, 22)
 	end
 
@@ -4455,24 +4423,18 @@ local function CreateManager()
 		self.RouteName:SetWidth(240)
 		self.RouteName:SetText(nothing and "" or (route.name or "?"))
 		self.RouteName:SetWidth(math.max(1, math.min(math.ceil(self.RouteName:GetStringWidth()) + 2, 240)))
-		-- Iconos junto al nombre: en la Ruta temporal, duplicar, reiniciar, ordenar y vaciar; en las
-		-- guardadas, renombrar, duplicar, reiniciar, ordenar y borrar. Se colocan seguidos, sin huecos.
+		-- Iconos junto al nombre: en la Ruta temporal, duplicar y vaciar; en las guardadas,
+		-- renombrar, duplicar y borrar. Se colocan seguidos, sin huecos.
 		local current = route.quick == true
 		self.RenameRoute:SetShown(not nothing and not current)
 		self.DuplicateRoute:SetShown(not nothing)
-		self.ChooseOnMap:SetShown(not nothing)
-		SetButtonEnabled(self.ChooseOnMap, ChosenRoute() ~= route)
 		if BridgeRouteSelector then BridgeRouteSelector:Refresh() end -- por si cambió el nombre
 		if MapScoutLink.Sync then MapScoutLink.Sync() end
-		self.RestartRoute:SetShown(not nothing)
-		SetButtonEnabled(self.RestartRoute, HasReached(route))
-		self.SortRoute:SetShown(not nothing)
-		SetButtonEnabled(self.SortRoute, Sorting.Count(route) >= 2 and not Sorting.Busy(route))
 		self.DeleteRoute:SetShown(not nothing and not current)
 		self.ClearRoute:SetShown(not nothing and current)
 		SetButtonEnabled(self.ClearRoute, TemporaryStopCount() > 0)
 		local previous
-		for _, icon in ipairs({ self.RenameRoute, self.DuplicateRoute, self.ChooseOnMap, self.RestartRoute, self.SortRoute, self.ClearRoute, self.DeleteRoute }) do
+		for _, icon in ipairs({ self.RenameRoute, self.DuplicateRoute, self.ClearRoute, self.DeleteRoute }) do
 			if icon:IsShown() then
 				icon:ClearAllPoints()
 				if previous then
