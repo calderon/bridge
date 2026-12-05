@@ -6087,6 +6087,25 @@ do
 		pcall(api.RegisterCallback, "Bridge", "RESULT_LEAVE", function()
 			if next(MapScoutLink.lit) then Relight({}) end
 		end)
+		-- Elegir una parada de Bridge en la lista de MapScout: MapScout lleva el mapa allí
+		-- y su pin parpadea, como al saltar a ella desde Gestionar rutas. Solo se ve si es
+		-- de la ruta elegida (las demás no tienen pin). RESULT_CHOSEN es de MapScout 1.1.
+		pcall(api.RegisterCallback, "Bridge", "RESULT_CHOSEN", function(_, result)
+			if not (DB and type(result) == "table" and result.provider == "bridge") then return end
+			local routeId, stopId = (type(result.id) == "string" and result.id or ""):match("^s(.-):(.+)$")
+			if not stopId then return end
+			for _, route in ipairs(AllRoutes()) do
+				if tostring(route.id) == routeId then
+					for _, st in ipairs(route.stops) do
+						if tostring(st.id) == stopId then
+							-- Después de que el mapa cambie y los pines se pinten
+							C_Timer.After(0.35, function() FlashStop(st) end)
+							return
+						end
+					end
+				end
+			end
+		end)
 	end
 
 	function MapScoutLink.Start()
