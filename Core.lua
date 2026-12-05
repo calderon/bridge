@@ -3918,52 +3918,97 @@ local function CreateManager()
 	f.RouteName:SetJustifyH("LEFT")
 	f.RouteName:SetWordWrap(false)
 
-	-- Junto al nombre: renombrar la ruta (misma cajita, encima del icono)
-	f.RenameRoute = IconButton(f, "Interface\\Buttons\\UI-GuildButton-PublicNote-Up", L.ROUTE_RENAME, function(self)
+	-- Junto al nombre: una flechita que abre el menú de la ruta. En las guardadas, editar,
+	-- duplicar, compartida, circular y borrar; en la Ruta temporal, duplicar y vaciar.
+	f.RouteMenu = CreateFrame("Button", nil, f)
+	f.RouteMenu:SetSize(22, 22)
+	f.RouteMenu:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+	f.RouteMenu:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Down")
+	f.RouteMenu:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+	f.RouteMenu:SetPoint("LEFT", f.RouteName, "RIGHT", 4, 0)
+	f.RouteMenu:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(L.ROUTE_MENU)
+		GameTooltip:Show()
+	end)
+	f.RouteMenu:SetScript("OnLeave", GameTooltip_Hide)
+	f.RouteMenu:SetScript("OnClick", function(self)
+		GameTooltip:Hide()
+		-- Otro clic en la flecha lo cierra
+		if MenuIsOpen() then CloseMenu() return end
 		local route = f:Route()
-		AskName(route.name, function(name, desc)
-			RenameRoute(route, name, desc)
-			f:Refresh()
-		end, route.desc, { hint = L.ROUTE_NAME_HINT, anchor = self })
-	end)
-	f.RenameRoute:SetPoint("LEFT", f.RouteName, "RIGHT", 6, 0)
-
-	-- Duplicarla (la copia queda marcada en la ventana)
-	f.DuplicateRoute = IconButton(f, "Interface\\Buttons\\UI-PlusButton-Up", L.ROUTE_DUPLICATE, function()
-		local copy = DuplicateRoute(f:Route())
-		if copy then
-			f.selectedRouteId = copy.id
-			f:Refresh()
-		end
-	end)
-	f.DuplicateRoute:SetPoint("LEFT", f.RenameRoute, "RIGHT", 4, 0)
-
-	-- Vaciar la Ruta temporal (pregunta antes; tu cadáver se queda)
-	f.ClearRoute = IconButton(f, "Interface\\Buttons\\UI-GroupLoot-Pass-Up", L.MENU_CLEAR_STOPS, function(self)
-		ConfirmClearTemporary(self, function() f:Refresh() end)
-	end)
-
-	-- Y borrarla (con confirmación; nunca la última)
-	f.DeleteRoute = IconButton(f, "Interface\\Buttons\\UI-GroupLoot-Pass-Up", L.ROUTE_DELETE, function(self)
-		local route = f:Route()
-		local n = #route.stops
-		local text = n == 0 and L.ROUTE_DELETE_CONFIRM_EMPTY:format(route.name)
-			or n == 1 and L.ROUTE_DELETE_CONFIRM_ONE:format(route.name)
-			or L.ROUTE_DELETE_CONFIRM:format(route.name, n)
-		if route.shared then text = text .. "\n" .. L.ROUTE_DELETE_SHARED end
-		Confirm(text, L.ROUTE_DELETE_YES, function()
-			if DeleteRoute(route) then
-				f.selectedRouteId = nil
+		local function Duplicate()
+			-- La copia queda marcada en la ventana
+			local copy = DuplicateRoute(route)
+			if copy then
+				f.selectedRouteId = copy.id
 				f:Refresh()
 			end
-		end, self)
+		end
+		local items
+		if route.quick then
+			items = {
+				{ text = L.ROUTE_DUPLICATE, func = Duplicate },
+				{ separator = true },
+				-- Vaciarla (pregunta antes; tu cadáver se queda)
+				{ text = L.MENU_CLEAR_STOPS, disabled = TemporaryStopCount() == 0, func = function()
+					ConfirmClearTemporary(self, function() f:Refresh() end)
+				end },
+			}
+		else
+			local function ApplyShared(shared)
+				if SetRouteShared(route, shared) then
+					f.selectedRouteId = route.id -- cambia de id al cambiar de sitio
+					Print((shared and L.ROUTE_SHARED_ON or L.ROUTE_SHARED_OFF):format(route.name or "?"))
+				end
+				f:Refresh()
+			end
+			items = {
+				{ text = L.ROUTE_RENAME, func = function()
+					AskName(route.name, function(name, desc)
+						RenameRoute(route, name, desc)
+						f:Refresh()
+					end, route.desc, { hint = L.ROUTE_NAME_HINT, anchor = self })
+				end },
+				{ text = L.ROUTE_DUPLICATE, func = Duplicate },
+				{ separator = true },
+				-- Compartida con todos tus personajes. Dejar de compartirla se pregunta antes
+				-- (tus otros personajes dejarán de verla)
+				{ text = L.ROUTE_SHARED, check = true,
+					checked = function() return route.shared == true end,
+					toggle = function()
+						if not route.shared then ApplyShared(true) return end
+						CloseMenu()
+						Confirm(L.ROUTE_UNSHARE_CONFIRM:format(route.name or "?"), L.ROUTE_UNSHARE_YES,
+							function() ApplyShared(false) end, self)
+					end },
+				-- Circular: al llegar a la última parada, vuelve a empezar
+				{ text = L.ROUTE_CIRCULAR, check = true,
+					checked = function() return route.circular == true end,
+					toggle = function()
+						route.circular = not route.circular or nil
+						Print((route.circular and L.ROUTE_CIRCULAR_ON or L.ROUTE_CIRCULAR_OFF):format(route.name or "?"))
+						f:Refresh()
+					end },
+				{ separator = true },
+				-- Borrarla (con confirmación; nunca la última)
+				{ text = L.ROUTE_DELETE, func = function()
+					local n = #route.stops
+					local text = n == 0 and L.ROUTE_DELETE_CONFIRM_EMPTY:format(route.name)
+						or n == 1 and L.ROUTE_DELETE_CONFIRM_ONE:format(route.name)
+						or L.ROUTE_DELETE_CONFIRM:format(route.name, n)
+					if route.shared then text = text .. "\n" .. L.ROUTE_DELETE_SHARED end
+					Confirm(text, L.ROUTE_DELETE_YES, function()
+						if DeleteRoute(route) then
+							f.selectedRouteId = nil
+							f:Refresh()
+						end
+					end, self)
+				end },
+			}
+		end
+		ShowMenu(self, items, function(menu) menu:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -2) end, true)
 	end)
-	f.DeleteRoute:SetPoint("LEFT", f.DuplicateRoute, "RIGHT", 4, 0)
-
-	-- Los iconos de la ruta, del mismo tamaño que los botones de importar y exportar
-	for _, icon in ipairs({ f.RenameRoute, f.DuplicateRoute, f.ClearRoute, f.DeleteRoute }) do
-		icon:SetSize(22, 22)
-	end
 
 	-- Buscador, arriba y sobre las dos columnas (por ahora filtra los waypoints de la
 	-- ruta elegida; buscará también en las rutas)
@@ -4003,57 +4048,6 @@ local function CreateManager()
 	sf:SetPoint("TOPLEFT", 226, -102)
 	sf:SetPoint("BOTTOMRIGHT", -38, 74)
 
-	-- Abajo a la derecha: compartir la ruta guardada con todos tus personajes
-	f.Shared = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-	f.Shared:SetSize(24, 24)
-	f.Shared:SetPoint("BOTTOMLEFT", 228, 44)
-	local sharedText = f.Shared.Text or f.Shared.text or f.Shared:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	sharedText:ClearAllPoints()
-	sharedText:SetPoint("LEFT", f.Shared, "RIGHT", 2, 0)
-	sharedText:SetText(L.ROUTE_SHARED)
-	f.Shared:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
-		GameTooltip:SetText(L.ROUTE_SHARED_TIP, 1, 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	f.Shared:SetScript("OnLeave", GameTooltip_Hide)
-	f.Shared:SetScript("OnClick", function(self)
-		local route = f:Route()
-		local function Apply(shared)
-			if SetRouteShared(route, shared) then
-				f.selectedRouteId = route.id -- cambia de id al cambiar de sitio
-				Print((shared and L.ROUTE_SHARED_ON or L.ROUTE_SHARED_OFF):format(route.name or "?"))
-			end
-			f:Refresh()
-		end
-		if self:GetChecked() then
-			Apply(true)
-		else
-			-- Dejar de compartir: tus otros personajes dejarán de verla. Se pregunta antes.
-			self:SetChecked(true)
-			Confirm(L.ROUTE_UNSHARE_CONFIRM:format(route.name or "?"), L.ROUTE_UNSHARE_YES, function() Apply(false) end, self)
-		end
-	end)
-	-- Al lado: ruta circular (al llegar a la última parada, vuelve a empezar)
-	f.Circular = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-	f.Circular:SetSize(24, 24)
-	f.Circular:SetPoint("LEFT", sharedText, "RIGHT", 24, 0)
-	local circularText = f.Circular.Text or f.Circular.text or f.Circular:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	circularText:ClearAllPoints()
-	circularText:SetPoint("LEFT", f.Circular, "RIGHT", 2, 0)
-	circularText:SetText(L.ROUTE_CIRCULAR)
-	f.Circular:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
-		GameTooltip:SetText(L.ROUTE_CIRCULAR_TIP, 1, 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	f.Circular:SetScript("OnLeave", GameTooltip_Hide)
-	f.Circular:SetScript("OnClick", function(self)
-		local route = f:Route()
-		route.circular = self:GetChecked() and true or nil
-		Print((route.circular and L.ROUTE_CIRCULAR_ON or L.ROUTE_CIRCULAR_OFF):format(route.name or "?"))
-		f:Refresh()
-	end)
 	local content = CreateFrame("Frame", nil, sf)
 	content:SetSize(456, 1)
 	sf:SetScrollChild(content)
@@ -4423,28 +4417,9 @@ local function CreateManager()
 		self.RouteName:SetWidth(240)
 		self.RouteName:SetText(nothing and "" or (route.name or "?"))
 		self.RouteName:SetWidth(math.max(1, math.min(math.ceil(self.RouteName:GetStringWidth()) + 2, 240)))
-		-- Iconos junto al nombre: en la Ruta temporal, duplicar y vaciar; en las guardadas,
-		-- renombrar, duplicar y borrar. Se colocan seguidos, sin huecos.
-		local current = route.quick == true
-		self.RenameRoute:SetShown(not nothing and not current)
-		self.DuplicateRoute:SetShown(not nothing)
+		self.RouteMenu:SetShown(not nothing)
 		if BridgeRouteSelector then BridgeRouteSelector:Refresh() end -- por si cambió el nombre
 		if MapScoutLink.Sync then MapScoutLink.Sync() end
-		self.DeleteRoute:SetShown(not nothing and not current)
-		self.ClearRoute:SetShown(not nothing and current)
-		SetButtonEnabled(self.ClearRoute, TemporaryStopCount() > 0)
-		local previous
-		for _, icon in ipairs({ self.RenameRoute, self.DuplicateRoute, self.ClearRoute, self.DeleteRoute }) do
-			if icon:IsShown() then
-				icon:ClearAllPoints()
-				if previous then
-					icon:SetPoint("LEFT", previous, "RIGHT", 4, 0)
-				else
-					icon:SetPoint("LEFT", self.RouteName, "RIGHT", 6, 0)
-				end
-				previous = icon
-			end
-		end
 		self.Import:SetShown(not nothing)
 		self.Export:SetShown(not nothing)
 		SetButtonEnabled(self.Export, #route.stops > 0)
@@ -4454,10 +4429,6 @@ local function CreateManager()
 			if not st.corpse then shareable = true break end
 		end
 		SetButtonEnabled(self.Share, shareable)
-		self.Shared:SetShown(not nothing and not current and not self.selecting)
-		self.Shared:SetChecked(route.shared == true)
-		self.Circular:SetShown(not nothing and not current and not self.selecting)
-		self.Circular:SetChecked(route.circular == true)
 		-- Todas las paradas de la ruta, en su orden; las que coinciden, resaltadas
 		local shown = 0
 		-- Ancho del número: 16 hasta 99 paradas; con más cifras, unos 6 píxeles por cifra
@@ -4496,8 +4467,11 @@ local function CreateManager()
 		for k = shown + 1, #self.rows do self.rows[k]:Hide() end
 		content:SetHeight(math.max(1, shown * ROW_HEIGHT))
 		-- Las filas ocupan todo el panel salvo que haga falta la barra de desplazamiento
+		-- (abajo del todo, salvo en el modo selección: ahí va el botón de borrar)
+		local bottom = self.selecting and 74 or 42
+		sf:SetPoint("BOTTOMRIGHT", -38, bottom) -- (antes de medir si cabe)
 		local right = FitScroll(self.ScrollBar, sf, shown * ROW_HEIGHT) and -38 or -14
-		sf:SetPoint("BOTTOMRIGHT", right, 74)
+		sf:SetPoint("BOTTOMRIGHT", right, bottom)
 		content:SetWidth(self:GetWidth() - 226 + right)
 		-- Exportar (y a su izquierda Importar) alineado por la derecha con los iconos de las paradas
 		self.Export:SetPoint("TOPRIGHT", right - 2, -73)
