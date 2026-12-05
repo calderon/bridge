@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.4.0](https://github.com/calderon/bridge/compare/v3.3.0...v3.4.0) (2026-12-05)
+
+
+### Features
+
+* add a None option to the route selector ([901367a](https://github.com/calderon/bridge/commit/901367a0aa55fa06afc15d0e2258d50a643d3743)), closes [#185](https://github.com/calderon/bridge/issues/185)
+* create a farming route from a MapScout result ([e5c2744](https://github.com/calderon/bridge/commit/e5c2744df7d2ba046c28e563a600ddb982e3703c)), closes [#152](https://github.com/calderon/bridge/issues/152)
+* flash a stop's pin when it is picked in MapScout ([1bf6a93](https://github.com/calderon/bridge/commit/1bf6a93ad99f222cc2da08bb09ba1c12ab4fe2ed)), closes [#155](https://github.com/calderon/bridge/issues/155)
+* highlight MapScout's result when hovering a stop ([587079d](https://github.com/calderon/bridge/commit/587079d4ef843918a9c6497bdde24fd0179a035c)), closes [#120](https://github.com/calderon/bridge/issues/120)
+* keep the Temporary route out of MapScout's search ([fac1f2b](https://github.com/calderon/bridge/commit/fac1f2b046e28d0e66b81d02b39ca494b788f629)), closes [#182](https://github.com/calderon/bridge/issues/182)
+* light up stops when hovering a MapScout result ([437d6ef](https://github.com/calderon/bridge/commit/437d6efadeffd19898135ec97c9acb72465bdab2)), closes [#119](https://github.com/calderon/bridge/issues/119)
+* reorganize the Bridge menu with Settings and Share route ([323b60f](https://github.com/calderon/bridge/commit/323b60f7bbe3f6f616fc495dec351384d7152646)), closes [#185](https://github.com/calderon/bridge/issues/185)
+* set or add to a route from a MapScout result ([3694b4a](https://github.com/calderon/bridge/commit/3694b4af0cfda6fcff977b1bdf8af041f4a23989)), closes [#117](https://github.com/calderon/bridge/issues/117) [#118](https://github.com/calderon/bridge/issues/118)
+* show routes in MapScout as rows with their stops ([1f7cac6](https://github.com/calderon/bridge/commit/1f7cac646c379ab725592c9527d67c0c12316246)), closes [#187](https://github.com/calderon/bridge/issues/187)
+
 ## [3.3.0](https://github.com/calderon/bridge/compare/v3.2.1...v3.3.0) (2026-12-04)
 
 
