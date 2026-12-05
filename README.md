@@ -167,6 +167,7 @@ Bridge works on its own, but it gets along with these addons:
 * **MapScout**: your saved routes and their stops show up in its search on the world map (search `@bridge` to see only them). Each stop says its route and number (e.g. Herbalism · 3/12), and each route can be found by its name. You can turn them off in MapScout's options.
   * With MapScout's results list open, hovering a stop (on the map or in Manage routes) lights up its result in the list and on the map: the stop's own result or, if it isn't listed, what is on that spot (a mailbox, a vein). Needs MapScout 1.1 or later.
   * The other way round: hovering a MapScout result lights up the stops of the route chosen on the map that are on that spot, on the map and the minimap. A Bridge result lights its own stop (or every stop of a route); a vein or an herb lights the stops on any of its points.
+  * Picking a stop of the route chosen on the map in MapScout's list takes the map there and makes its pin flash, as when you jump to it from Manage routes. Needs MapScout 1.1 or later.
   * Right-click a MapScout result:
     * **Set route**, as Questie's: the Temporary route keeps only that place (your corpse stays) and is chosen on the map.
     * **Add to route** ▸ one of your saved routes: the place is added as a stop at the end of that route, with the result's name.
@@ -376,6 +377,7 @@ Bridge funciona solo, pero se lleva bien con estos addons:
 * **MapScout**: tus rutas guardadas y sus paradas salen en su búsqueda del mapa del mundo (busca `@bridge` para ver solo las tuyas). Cada parada dice su ruta y su número (p. ej. Herboristería · 3/12), y cada ruta se encuentra por su nombre. Se pueden desactivar en las opciones de MapScout.
   * Con la lista de resultados de MapScout abierta, pasar el ratón por una parada (en el mapa o en Gestionar rutas) resalta su resultado en la lista y en el mapa: el de la propia parada o, si no sale, lo que haya en ese sitio (un buzón, una veta). Necesita MapScout 1.1 o posterior.
   * Y al revés: pasar el ratón por un resultado de MapScout enciende las paradas de la ruta elegida en el mapa que están en ese sitio, en el mapa y el minimapa. Un resultado de Bridge enciende su propia parada (o todas las de una ruta); una veta o una hierba, las paradas que estén en cualquiera de sus puntos.
+  * Al elegir en la lista de MapScout una parada de la ruta elegida en el mapa, el mapa va hasta allí y su pin parpadea, como al saltar a ella desde Gestionar rutas. Necesita MapScout 1.1 o posterior.
   * Clic derecho en un resultado de MapScout:
     * **Establecer ruta**, como el de Questie: la Ruta temporal se queda solo con ese sitio (tu cadáver se queda) y se elige en el mapa.
     * **Añadir a ruta** ▸ una de tus rutas guardadas: el sitio se añade como parada al final de esa ruta, con el nombre del resultado.
