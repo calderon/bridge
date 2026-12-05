@@ -5831,6 +5831,10 @@ do
 		local CHOSEN_WEIGHT = 0.9 -- (aquí dentro por el límite de 200 locales)
 		local list = {}
 		local chosen = ChosenRoute()
+		-- MapScout antes de la 1.1 no conoce points (ni RegisterResultAction, de la misma
+		-- versión): se le manda cada parada suelta, como antes de la 3.4
+		local api = MapScoutAPI
+		local old = not (type(api) == "table" and type(api.RegisterResultAction) == "function")
 		for _, route in ipairs(AllRoutes()) do
 			local stops = {}
 			for _, st in ipairs((route.quick and route ~= chosen) and {} or route.stops) do
@@ -5853,10 +5857,20 @@ do
 				table.insert(list, {
 					id = "r" .. tostring(route.id), name = route.name or "?",
 					subtitle = (#stops == 1 and L.MAPSCOUT_ROUTE_ONE or L.MAPSCOUT_ROUTE):format(#stops),
-					keywords = keywords, icon = ROUTE_ICON, points = points,
-					unfolded = isChosen or nil, weight = isChosen and CHOSEN_WEIGHT or nil,
+					keywords = old and (route.desc and { route.desc } or nil) or keywords, icon = ROUTE_ICON,
+					points = not old and points or nil, unfolded = not old and isChosen or nil,
+					weight = isChosen and CHOSEN_WEIGHT or nil,
 					mapID = first.mapID, x = first.x, y = first.y,
 				})
+				if old then
+					for i, point in ipairs(points) do
+						local st = stops[i]
+						local stopKeywords = { route.name or "" }
+						if st.desc then table.insert(stopKeywords, st.desc) end
+						point.keywords, point.weight = stopKeywords, isChosen and CHOSEN_WEIGHT or nil
+						table.insert(list, point)
+					end
+				end
 			end
 		end
 		return list
