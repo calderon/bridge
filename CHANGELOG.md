@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.1](https://github.com/calderon/bridge/compare/v3.4.0...v3.4.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* list route stops in MapScout versions before 1.1 ([1562196](https://github.com/calderon/bridge/commit/156219622f041425abfa456b2a6abf79bc91715b)), closes [#190](https://github.com/calderon/bridge/issues/190)
+
 ## [3.4.0](https://github.com/calderon/bridge/compare/v3.3.0...v3.4.0) (2026-12-05)
 
 
