@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.5.0](https://github.com/calderon/bridge/compare/v3.4.1...v3.5.0) (2026-12-05)
+
+
+### Features
+
+* offer places shared from MapScout as stops ([79b442d](https://github.com/calderon/bridge/commit/79b442d450f0ca29ad4b02118d3ae5deeefa80de)), closes [#193](https://github.com/calderon/bridge/issues/193)
+
+
+### Bug Fixes
+
+* stop EasyFind GPS guiding to a removed route ([fde201a](https://github.com/calderon/bridge/commit/fde201a6e29e6e106df87bd7ba25515b283fdb0d)), closes [#196](https://github.com/calderon/bridge/issues/196)
+
 ## [3.4.1](https://github.com/calderon/bridge/compare/v3.4.0...v3.4.1) (2026-12-05)
 
 
