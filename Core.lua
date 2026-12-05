@@ -5507,12 +5507,20 @@ do
 		return string.format("%s:%s:%.4f:%.4f", tostring(st.id), tostring(st.mapID), st.x or 0, st.y or 0)
 	end
 
-	-- ¿keys es lo mandado sin algunas de las primeras? (las alcanzadas)
+	-- ¿keys es lo mandado sin algunas de las primeras, y todas esas alcanzadas (o tu
+	-- cadáver, al resucitar)? Si alguna se ha quitado, hay que mandar la ruta otra vez.
 	local function OnlyReached(keys)
 		if not sent or #keys == 0 or #keys > #sent then return false end
 		local off = #sent - #keys
 		for i = 1, #keys do
 			if keys[i] ~= sent[i + off] then return false end
+		end
+		local reached = {}
+		for _, st in ipairs(Stops()) do
+			if st.reached then reached[Key(st)] = true end
+		end
+		for i = 1, off do
+			if sent[i] ~= sent.corpse and not reached[sent[i]] then return false end
 		end
 		return true
 	end
@@ -5532,14 +5540,24 @@ do
 		return DB and DB.easyFindGPS and ours or false
 	end
 
+	-- ¿dest es el destino final (nombre y mapa) de lo último que le mandamos? En campos de
+	-- EasyFindGPS y no como locales: el archivo está en el límite de 200 locales.
+	function EasyFindGPS.IsLast(dest)
+		local last = EasyFindGPS.last
+		return last ~= nil and type(dest) == "table" and dest.name == last.name and dest.mapID == last.mapID
+	end
+
 	local function Clear(api)
-		if ours then
+		local ok, current = pcall(api.CallAction, "gps", "destination")
+		if ours or (ok and EasyFindGPS.IsLast(current)) then
 			clearing = true
 			pcall(api.CallAction, "gps", "clear")
 			clearing = false
 		end
 		SetOurs(nil)
-		expecting = nil
+		-- Un cálculo nuestro aún en marcha: EasyFind no deja pararlo, así que se borra en
+		-- cuanto termine (si no, enseñaría la ruta que acabas de quitar)
+		if expecting then expecting.cancel = true end
 	end
 
 	-- Al entrar: si EasyFind sigue llevando lo que le mandamos, se da por mandado
@@ -5554,6 +5572,7 @@ do
 			and math.abs((dest.x or 0) - (saved.x or 0)) < 0.001 and math.abs((dest.y or 0) - (saved.y or 0)) < 0.001
 		if same then
 			sent, ours = saved.keys, true
+			EasyFindGPS.last = { name = saved.name, mapID = saved.mapID }
 			UpdateCompassShown()
 		else
 			DB.easyFindSent = nil
@@ -5571,7 +5590,10 @@ do
 		end
 		local list = Wanted()
 		local keys = {}
-		for i, st in ipairs(list) do keys[i] = Key(st) end
+		for i, st in ipairs(list) do
+			keys[i] = Key(st)
+			if st.corpse then keys.corpse = keys[i] end
+		end
 		if OnlyReached(keys) then
 			sent = keys
 			if DB.easyFindSent then DB.easyFindSent.keys = keys end
@@ -5595,6 +5617,7 @@ do
 			clearing = false
 		end
 		expecting = { count = #trip, names = {}, t = debugprofilestop() }
+		EasyFindGPS.last = { name = trip[#trip].name, mapID = trip[#trip].mapID }
 		for _, d in ipairs(trip) do expecting.names[d.name] = true end
 		-- Las rutas grandes tardan unos segundos: se avisa (las pequeñas salen casi al momento)
 		if #trip >= BIG_TRIP then Print(L.EASYFIND_PLANNING:format(#trip)) end
@@ -5627,6 +5650,19 @@ do
 		if not (api and type(api.On) == "function") then return end
 		pcall(api.On, "gps", "routeStarted", function(dest)
 			local name = type(dest) == "table" and dest.name
+			if expecting and expecting.cancel then
+				-- Termina un cálculo que ya no queríamos: fuera
+				local mine = name and expecting.names[name]
+					and (debugprofilestop() - expecting.t) / 1000 < 60 -- un minuto como mucho
+				expecting = nil
+				if mine then
+					clearing = true
+					pcall(api.CallAction, "gps", "clear")
+					clearing = false
+					SetOurs(nil)
+					return
+				end
+			end
 			if expecting and name and expecting.names[name] then
 				SetOurs(dest)
 				local secs = (debugprofilestop() - expecting.t) / 1000
@@ -5635,6 +5671,8 @@ do
 				elseif DB.debug then
 					Print(L.DEBUG_EASYFIND_PLANNED:format(expecting.count, secs))
 				end
+			elseif not expecting and DB.easyFindGPS and sent and #sent > 0 and EasyFindGPS.IsLast(dest) then
+				SetOurs(dest) -- EasyFind recalcula la nuestra (cambio de salida, de paradas...)
 			else
 				SetOurs(nil) -- una ruta tuya en EasyFind
 			end
