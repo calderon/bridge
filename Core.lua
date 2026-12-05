@@ -5822,30 +5822,40 @@ do
 	local ROUTE_ICON = "Interface\\AddOns\\Bridge\\Media\\icon"
 	local STOP_ICON = "Interface\\AddOns\\Bridge\\Media\\pin"
 
+	-- Cada ruta guardada es un resultado que MapScout enseña como grupo (points, MapScout
+	-- 1.2): sus paradas, por su nombre y en su orden. La ruta elegida en el mapa sale
+	-- desplegada y por delante (más peso); las demás, plegadas con +. Se encuentran también
+	-- por el nombre de sus paradas. Cada parada lleva su id ("s<ruta>:<parada>"), para
+	-- iluminarla y hacerla parpadear. La Ruta temporal solo sale si es la elegida.
 	local function Entries()
+		local CHOSEN_WEIGHT = 0.9 -- (aquí dentro por el límite de 200 locales)
 		local list = {}
+		local chosen = ChosenRoute()
 		for _, route in ipairs(AllRoutes()) do
 			local stops = {}
-			for _, st in ipairs(route.quick and {} or route.stops) do
+			for _, st in ipairs((route.quick and route ~= chosen) and {} or route.stops) do
 				if not st.corpse and st.mapID and st.x and st.y then table.insert(stops, st) end
 			end
 			local first = stops[1]
 			if first then
+				local isChosen = route == chosen
+				local keywords = route.desc and { route.desc } or {}
+				local points = {}
+				for i, st in ipairs(stops) do
+					table.insert(keywords, st.name or "")
+					if st.desc then table.insert(keywords, st.desc) end
+					points[i] = {
+						id = "s" .. tostring(route.id) .. ":" .. tostring(st.id), name = st.name or "?",
+						subtitle = string.format("%s · %d/%d", route.name or "?", i, #stops), icon = STOP_ICON,
+						mapID = st.mapID, x = st.x, y = st.y,
+					}
+				end
 				table.insert(list, {
 					id = "r" .. tostring(route.id), name = route.name or "?",
 					subtitle = (#stops == 1 and L.MAPSCOUT_ROUTE_ONE or L.MAPSCOUT_ROUTE):format(#stops),
-					keywords = route.desc and { route.desc } or nil, icon = ROUTE_ICON,
+					keywords = keywords, icon = ROUTE_ICON, points = points,
+					unfolded = isChosen or nil, weight = isChosen and CHOSEN_WEIGHT or nil,
 					mapID = first.mapID, x = first.x, y = first.y,
-				})
-			end
-			for i, st in ipairs(stops) do
-				local keywords = { route.name or "" }
-				if st.desc then table.insert(keywords, st.desc) end
-				table.insert(list, {
-					id = "s" .. tostring(route.id) .. ":" .. tostring(st.id), name = st.name or "?",
-					keywords = keywords, icon = STOP_ICON,
-					subtitle = string.format("%s · %d/%d", route.name or "?", i, #stops),
-					mapID = st.mapID, x = st.x, y = st.y,
 				})
 			end
 		end
@@ -5905,7 +5915,7 @@ do
 	local function LitBy(result)
 		local lit = {}
 		local id = type(result.id) == "string" and result.id or ""
-		if result.provider == "bridge" then
+		if result.provider == "bridge" and id ~= "" then
 			local routeId, stopId = id:match("^s(.-):(.+)$")
 			routeId = routeId or id:match("^r(.+)$")
 			for _, route in ipairs(AllRoutes()) do
