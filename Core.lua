@@ -3104,15 +3104,25 @@ local function PinName(pin, clicked)
 			if t and t ~= "" then return Plain(t) end
 		end
 	end
-	for _, obj in ipairs({ clicked, pin }) do
+	-- También el marco que contiene al pulsado: en Leatrix Maps el clic lo recibe un
+	-- marco de dentro del icono, y los datos van en el icono
+	local holder = clicked and clicked.GetParent and clicked:GetParent()
+	for _, obj in ipairs({ clicked, pin, holder }) do
 		if obj then
 			for _, f in ipairs({ "name", "title", "label", "description" }) do
 				local v = obj[f]
 				if type(v) == "string" and v ~= "" then return v end
 			end
-			for _, k in ipairs({ "poiInfo", "areaPoiInfo", "dungeonInfo", "info", "data" }) do
+			-- Leatrix Maps (entradas de mazmorra, etc.): el nombre va en data[4], y su
+			-- tooltip es el suyo propio, no GameTooltip
+			if obj.isLeaMapsPin and type(obj.data) == "table" and type(obj.data[4]) == "string"
+				and obj.data[4] ~= "" then
+				return Plain(obj.data[4])
+			end
+			for _, k in ipairs({ "poiInfo", "areaPoiInfo", "dungeonInfo", "info", "data", "target", "entry" }) do
 				local t = obj[k]
-				if type(t) == "table" and type(t.name) == "string" and t.name ~= "" then return t.name end
+				local v = type(t) == "table" and (t.name or t.label)
+				if type(v) == "string" and v ~= "" then return Plain(v) end
 			end
 		end
 	end
@@ -3160,7 +3170,7 @@ local function PinMouseUp(frame, button)
 		local px, py = pin:GetPosition()
 		if px and py and math.abs(px - cx) < 0.02 and math.abs(py - cy) < 0.02 then x, y = px, py end
 	end
-	local name = TooltipNameUnderMouse() or (pin and PinName(pin, frame))
+	local name = TooltipNameUnderMouse() or PinName(pin or frame, frame)
 	if DB and DB.debug then
 		Print(L.DEBUG_ICON_CLICK:format(tostring(name), x * 100, y * 100))
 	end
@@ -3184,22 +3194,33 @@ local function RespondsToClicks(f)
 	return false
 end
 
-local function HookFrame(f)
+-- wrapClick: quitarle el clic al botón cuando es para Bridge (iconos de addons que
+-- van sueltos sobre el mapa, como las entradas de mazmorra de Leatrix Maps)
+local function HookFrame(f, wrapClick)
 	if f and not hookedFrames[f] and not f.isBridgePin and f.HookScript and RespondsToClicks(f) then
 		hookedFrames[f] = true
-		pcall(f.HookScript, f, "OnMouseUp", PinMouseUp)
 		-- Icono de Questie: su clic va después y Mayús+clic oculta la misión (o quita
 		-- el icono manual). Con la tecla del mapa, el clic es solo de Bridge.
-		local orig = f.GetScript and f:GetScript("OnClick")
-		if orig and f.GlowUpdate and f.glowTexture and f.overlayTexture then
-			f:SetScript("OnClick", function(self, button, ...)
-				if button == "LeftButton" and not self.miniMapIcon and not MapKey.GameKeepsClick()
-					and WantsStop() then
-					return
+		-- Iconos sueltos de otros addons (wrapClick), igual, y también su PostClick y su
+		-- OnMouseUp: Leatrix Maps cambia ahí al mapa de la mazmorra.
+		local questie = f.GlowUpdate and f.glowTexture and f.overlayTexture
+		if (questie or wrapClick) and f.GetScript and not (f.IsProtected and f:IsProtected()) then
+			local scripts = wrapClick and { "OnClick", "PostClick", "OnMouseUp" } or { "OnClick" }
+			for _, script in ipairs(scripts) do
+				local orig = f:GetScript(script)
+				if orig then
+					f:SetScript(script, function(self, button, ...)
+						if button == "LeftButton" and not self.miniMapIcon and not MapKey.GameKeepsClick()
+							and WantsStop() then
+							return
+						end
+						return orig(self, button, ...)
+					end)
 				end
-				return orig(self, button, ...)
-			end)
+			end
 		end
+		-- Después de envolver: SetScript borraría este gancho
+		pcall(f.HookScript, f, "OnMouseUp", PinMouseUp)
 	end
 end
 
@@ -3228,6 +3249,20 @@ local function HookPins(map)
 			end
 		end
 	end)
+	-- Iconos de otros addons sueltos sobre el mapa, sin ser pines: las entradas de
+	-- mazmorra de Leatrix Maps (en Forever el juego no pone las suyas), las de EasyFind,
+	-- los marcadores de ForeverDungeonJournal. Directamente en el mapa o en una capa
+	local canvas = map.GetCanvas and map:GetCanvas()
+	if canvas and canvas.GetChildren then
+		for _, layer in ipairs({ canvas:GetChildren() }) do
+			if not layer.owningMap and not layer.isBridgePin then
+				HookFrame(layer, true) -- un icono suelto
+				if layer.GetChildren then
+					for _, child in ipairs({ layer:GetChildren() }) do HookFrame(child, true) end
+				end
+			end
+		end
+	end
 end
 
 local function AttachToMap(map)
@@ -3255,6 +3290,10 @@ local function AttachToMap(map)
 
 	-- Al abrir el mapa, los iconos ya están puestos: los enganchamos
 	map:HookScript("OnShow", function() C_Timer.After(0.2, function() HookPins(map) end) end)
+	-- Al cambiar de mapa, los addons ponen sus iconos sueltos (sin AcquirePin)
+	if map.OnMapChanged then
+		hooksecurefunc(map, "OnMapChanged", function() C_Timer.After(0.3, function() HookPins(map) end) end)
+	end
 
 	if map.OnCanvasScaleChanged then
 		hooksecurefunc(map, "OnCanvasScaleChanged", function()
