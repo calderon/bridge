@@ -3188,6 +3188,18 @@ local function HookFrame(f)
 	if f and not hookedFrames[f] and not f.isBridgePin and f.HookScript and RespondsToClicks(f) then
 		hookedFrames[f] = true
 		pcall(f.HookScript, f, "OnMouseUp", PinMouseUp)
+		-- Icono de Questie: su clic va después y Mayús+clic oculta la misión (o quita
+		-- el icono manual). Con la tecla del mapa, el clic es solo de Bridge.
+		local orig = f.GetScript and f:GetScript("OnClick")
+		if orig and f.GlowUpdate and f.glowTexture and f.overlayTexture then
+			f:SetScript("OnClick", function(self, button, ...)
+				if button == "LeftButton" and not self.miniMapIcon and not MapKey.GameKeepsClick()
+					and WantsStop() then
+					return
+				end
+				return orig(self, button, ...)
+			end)
+		end
 	end
 end
 
@@ -3226,6 +3238,15 @@ local function AttachToMap(map)
 		map:AddCanvasClickHandler(CanvasClick, 100)
 	elseif map.ScrollContainer then
 		map.ScrollContainer:HookScript("OnMouseUp", function(_, button) CanvasClick(map, button) end)
+	end
+
+	-- Con la tecla del mapa, el clic en un icono del juego es solo de Bridge: el icono
+	-- no hace lo suyo (la entrada de mazmorra abría el diario y cerraba el mapa antes
+	-- de poner la parada). La parada la sigue poniendo PinMouseUp, que va después.
+	if map.AddGlobalPinMouseActionHandler then
+		map:AddGlobalPinMouseActionHandler(function(_, _, button)
+			return button == "LeftButton" and not MapKey.GameKeepsClick() and WantsStop()
+		end, 100)
 	end
 
 	local provider = CreateFromMixins(ProviderMixin)
