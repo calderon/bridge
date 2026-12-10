@@ -83,7 +83,7 @@ local L = {
 	SELECT_DONE = "Done",
 	SELECT_HINT = "Click: mark or unmark · Shift+click: also everything in between · Esc: leave selection",
 	SELECT_ALL_TIP = "Mark or unmark all (when searching, only what matches)",
-	SELECT_DELETE = "Delete selected (%d)",
+	SELECT_DELETE = "Delete (%d)",
 	SELECT_CONFIRM_ROUTES = "Delete %d routes with their %d stops?",
 	SELECT_CONFIRM_STOPS = "Delete %d stops?",
 	SELECT_CONFIRM_BOTH = "Delete %d routes (with their %d stops) and %d more stops?",
@@ -360,7 +360,7 @@ if locale == "esES" or locale == "esMX" then
 	L.SELECT_DONE = "Terminar"
 	L.SELECT_HINT = "Clic: marcar o desmarcar · Mayús+clic: también todo lo de en medio · Esc: salir de la selección"
 	L.SELECT_ALL_TIP = "Marcar o desmarcar todo (al buscar, solo lo que coincide)"
-	L.SELECT_DELETE = "Borrar seleccionados (%d)"
+	L.SELECT_DELETE = "Borrar (%d)"
 	L.SELECT_CONFIRM_ROUTES = "¿Borrar %d rutas con sus %d paradas?"
 	L.SELECT_CONFIRM_STOPS = "¿Borrar %d paradas?"
 	L.SELECT_CONFIRM_BOTH = "¿Borrar %d rutas (con sus %d paradas) y otras %d paradas?"

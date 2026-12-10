@@ -4174,10 +4174,15 @@ local function CreateManager()
 		check:SetScript("OnLeave", GameTooltip_Hide)
 	end
 
-	-- Abajo, en el sitio de las casillas de la ruta: borrar lo marcado
+	-- Arriba a la derecha, a la izquierda de "Terminar": borrar lo marcado, en rojo
 	f.DeleteMarked = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-	f.DeleteMarked:SetSize(220, 22)
-	f.DeleteMarked:SetPoint("BOTTOMLEFT", 230, 45)
+	f.DeleteMarked:SetSize(100, 22)
+	f.DeleteMarked:SetPoint("RIGHT", f.SelectButton, "LEFT", -4, 0)
+	for _, tex in ipairs({ f.DeleteMarked:GetRegions() }) do
+		if tex.GetObjectType and tex:GetObjectType() == "Texture" and tex ~= f.DeleteMarked:GetHighlightTexture() then
+			tex:SetVertexColor(1, 0.3, 0.3)
+		end
+	end
 	f.DeleteMarked:Hide()
 
 	function f:SetSelecting(on)
@@ -4302,6 +4307,8 @@ local function CreateManager()
 		self.AllRoutes:SetShown(sel)
 		self.AllStops:SetShown(sel and #stops > 0)
 		self.DeleteMarked:SetShown(sel)
+		-- El buscador se acorta para dejar sitio al botón de borrar
+		self.Search:SetWidth(sel and 300 or 360)
 		-- "Rutas" y el nombre de la ruta se apartan para dejar sitio a su casilla
 		routesTitle:SetPoint("LEFT", f, "TOPLEFT", sel and 40 or 24, -87)
 		self.RouteName:SetPoint("TOPLEFT", (sel and #stops > 0) and 248 or 230, -79)
@@ -4488,8 +4495,7 @@ local function CreateManager()
 		for k = shown + 1, #self.rows do self.rows[k]:Hide() end
 		content:SetHeight(math.max(1, shown * ROW_HEIGHT))
 		-- Las filas ocupan todo el panel salvo que haga falta la barra de desplazamiento
-		-- (abajo del todo, salvo en el modo selección: ahí va el botón de borrar)
-		local bottom = self.selecting and 74 or 42
+		local bottom = 42
 		sf:SetPoint("BOTTOMRIGHT", -38, bottom) -- (antes de medir si cabe)
 		local right = FitScroll(self.ScrollBar, sf, shown * ROW_HEIGHT) and -38 or -14
 		sf:SetPoint("BOTTOMRIGHT", right, bottom)
