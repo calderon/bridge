@@ -967,6 +967,12 @@ local function ToggleDestination(stop)
 	else
 		destination = stop
 		Print(L.DESTINATION_SET:format(stop.name or "?"))
+		-- Con EasyFind GPS cargado y el botón "GPS" apagado, se enciende: te guía él (y
+		-- sigue encendido después, con la ruta elegida)
+		if not DB.easyFindGPS and EasyFindGPS.Available and EasyFindGPS.Available() then
+			EasyFindGPS.Toggle()
+			if BridgeGPSButton and BridgeGPSButton.Refresh then BridgeGPSButton:Refresh() end
+		end
 	end
 	RebuildRoute()
 	RefreshPins()
