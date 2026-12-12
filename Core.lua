@@ -4872,6 +4872,11 @@ local function CreateMapButton()
 			toggle = function() DB.arrivalBanner = DB.arrivalBanner == false end,
 		})
 		table.insert(settings, {
+			text = L.MENU_REMOVE_REACHED, check = true,
+			checked = function() return DB.removeReached ~= false end,
+			toggle = function() DB.removeReached = DB.removeReached == false end,
+		})
+		table.insert(settings, {
 			text = L.MENU_ASK_NAME, check = true,
 			checked = function() return DB.askName ~= false end,
 			toggle = function() DB.askName = DB.askName == false end,
@@ -4921,11 +4926,19 @@ end
 local AnnounceArrival -- más abajo (brújula)
 
 -- Llegar a la parada 'index' de la ruta elegida: queda guardada, marcada como alcanzada. Devuelve la parada.
+-- En la Ruta temporal ya no sirve para nada: se quita (DB.removeReached, activado por
+-- defecto). Ya no se le mandaba a AzerothGPS por estar alcanzada: no hay que reconstruir.
 local function ReachStop(index)
-	local st = Stops()[index]
+	local route = ChosenRoute()
+	local st = route.stops[index]
 	if not st then return end
 	st.reached = true
 	Fire("STOP_REACHED", PublicStop(st))
+	if route.quick and not st.corpse and DB.removeReached ~= false then
+		local public = PublicStop(st)
+		table.remove(route.stops, index)
+		Fire("STOP_REMOVED", public)
+	end
 	return st
 end
 

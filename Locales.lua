@@ -162,6 +162,7 @@ local L = {
 	EASYFIND_READY = "EasyFind GPS: route ready (%.1f s).",
 	EASYFIND_FAILED = "EasyFind GPS could not plan the route.",
 	MENU_ARRIVAL = "Show notices",
+	MENU_REMOVE_REACHED = "Remove reached stops from the Temporary route",
 	WAY_RESET_USAGE = "Usage: /way reset all | /way reset <zone> | /way reset not <zone>",
 	CWAY_DONE = "Next stop: %s (%s), the closest one.",
 	CWAY_NONE = "No stop on this continent.",
@@ -437,6 +438,7 @@ if locale == "esES" or locale == "esMX" then
 	L.EASYFIND_READY = "EasyFind GPS: ruta lista (%.1f s)."
 	L.EASYFIND_FAILED = "EasyFind GPS no ha podido calcular la ruta."
 	L.MENU_ARRIVAL = "Mostrar avisos"
+	L.MENU_REMOVE_REACHED = "Quitar de la Ruta temporal las paradas alcanzadas"
 	L.WAY_RESET_USAGE = "Uso: /way reset all | /way reset <zona> | /way reset not <zona>"
 	L.CWAY_DONE = "Siguiente parada: %s (%s), la más cercana."
 	L.CWAY_NONE = "No hay paradas en este continente."
