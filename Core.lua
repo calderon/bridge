@@ -3260,7 +3260,17 @@ local function HookPins(map)
 	-- los marcadores de ForeverDungeonJournal. Directamente en el mapa o en una capa
 	local canvas = map.GetCanvas and map:GetCanvas()
 	if canvas and canvas.GetChildren then
+		-- Los iconos de Leatrix Maps van en una capa de pantalla más alta que la del mapa
+		-- (HIGH): tapaban nuestros pines y asomaban por encima de lo que se abre sobre el
+		-- mapa. Se bajan a la capa del mapa, justo debajo de los pines de Bridge
+		-- (ApplyFrameLevel). Solo la capa; su aspecto y su clic siguen igual.
+		local strata = canvas:GetFrameStrata()
+		local below = math.max(canvas:GetFrameLevel() + 1500, 9000) - 2 -- (su zona de clic va +1)
 		for _, layer in ipairs({ canvas:GetChildren() }) do
+			if layer.isLeaMapsPin and (layer:GetFrameStrata() ~= strata or layer:GetFrameLevel() ~= below) then
+				pcall(layer.SetFrameStrata, layer, strata)
+				pcall(layer.SetFrameLevel, layer, below)
+			end
 			if not layer.owningMap and not layer.isBridgePin then
 				HookFrame(layer, true) -- un icono suelto
 				if layer.GetChildren then
