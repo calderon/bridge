@@ -1,5 +1,25 @@
 # Changelog
 
+## [3.6.0](https://github.com/calderon/bridge/compare/v3.5.0...v3.6.0) (2026-12-13)
+
+
+### Features
+
+* add clear "Select all" links in selection mode ([fc4574c](https://github.com/calderon/bridge/commit/fc4574ce251d6cc6f2508ed3dc75d8ad9e861ba8)), closes [#200](https://github.com/calderon/bridge/issues/200)
+* draw Bridge pins above other addons' map icons ([9c5da74](https://github.com/calderon/bridge/commit/9c5da7402192c30b366750ce87e55872805953eb)), closes [#211](https://github.com/calderon/bridge/issues/211)
+* put the Delete button next to Done in selection mode ([e99fcb3](https://github.com/calderon/bridge/commit/e99fcb3364a6f8b580e56f2277c0e244531b9161)), closes [#201](https://github.com/calderon/bridge/issues/201)
+* put the route options in a menu in Manage routes ([3a53e78](https://github.com/calderon/bridge/commit/3a53e7876fac2134220bf010db0ba1c16450d710)), closes [#199](https://github.com/calderon/bridge/issues/199)
+* remove reached stops from the Temporary route ([27cd370](https://github.com/calderon/bridge/commit/27cd37063331095c46351cbc1aebe876e5b675b9)), closes [#214](https://github.com/calderon/bridge/issues/214)
+* set the route when picking a MapScout place with GPS on ([8451cb4](https://github.com/calderon/bridge/commit/8451cb4edcb283629fa214ab26aabc2d74f71fdc)), closes [#216](https://github.com/calderon/bridge/issues/216)
+* show fewer icons in the Manage routes header ([04fa183](https://github.com/calderon/bridge/commit/04fa18332a652b6637289853a522a29e1baaaf63)), closes [#198](https://github.com/calderon/bridge/issues/198)
+* turn on EasyFind GPS guidance when clicking a stop ([7f406b8](https://github.com/calderon/bridge/commit/7f406b8a5f9805ecf45bdf972163e5251f86c878)), closes [#212](https://github.com/calderon/bridge/issues/212)
+
+
+### Bug Fixes
+
+* add a stop on addon dungeon icons with the map key ([5a125ac](https://github.com/calderon/bridge/commit/5a125acae5a975dd1cfe484881b57b250f175bab)), closes [#207](https://github.com/calderon/bridge/issues/207)
+* add a stop when map-key clicking dungeon and Questie icons ([3f2d587](https://github.com/calderon/bridge/commit/3f2d587b67f586b753d93685d93de44135d86be1)), closes [#207](https://github.com/calderon/bridge/issues/207)
+
 ## [3.5.0](https://github.com/calderon/bridge/compare/v3.4.1...v3.5.0) (2026-12-05)
 
 
