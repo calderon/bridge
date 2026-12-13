@@ -6180,8 +6180,19 @@ do
 		-- Elegir una parada de Bridge en la lista de MapScout: MapScout lleva el mapa allí
 		-- y su pin parpadea, como al saltar a ella desde Gestionar rutas. Solo se ve si es
 		-- de la ruta elegida (las demás no tienen pin). RESULT_CHOSEN es de MapScout 1.1.
+		-- Con el botón "GPS" encendido, elegir un sitio (de un solo punto, no de Bridge)
+		-- hace lo mismo que su "Establecer ruta": EasyFind GPS empieza a guiar allí. No un
+		-- objeto (sources: sus vendedores y botines están en varios sitios).
 		pcall(api.RegisterCallback, "Bridge", "RESULT_CHOSEN", function(_, result)
-			if not (DB and type(result) == "table" and result.provider == "bridge") then return end
+			if not (DB and type(result) == "table") then return end
+			if result.provider ~= "bridge" then
+				if DB.easyFindGPS and EasyFindGPS.Available() and IsPlace(result)
+					and type(result.sources) ~= "table" and type(result.loadSources) ~= "function" then
+					local mapID, x, y = PlaceOf(result)
+					AddStop(mapID, x, y, result.name, true, false, { source = "MapScout" })
+				end
+				return
+			end
 			local routeId, stopId = (type(result.id) == "string" and result.id or ""):match("^s(.-):(.+)$")
 			if not stopId then return end
 			for _, route in ipairs(AllRoutes()) do
