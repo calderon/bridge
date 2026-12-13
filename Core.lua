@@ -4195,38 +4195,35 @@ local function CreateManager()
 	---------------------------------------------------------------------------
 	f.markedRoutes, f.markedStops = {}, {}
 
-	-- Casilla con tres estados: marcada, vacía o a medias (en gris)
-	local function SetTriState(check, state)
-		check:SetChecked(state ~= "none")
-		local tex = check:GetCheckedTexture()
-		if tex then
-			tex:SetDesaturated(state == "some")
-			tex:SetAlpha(state == "some" and 0.6 or 1)
-		end
-	end
-
 	-- Botón para entrar y salir, arriba a la derecha
 	f.SelectButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
 	f.SelectButton:SetSize(110, 22)
 	f.SelectButton:SetPoint("TOPRIGHT", -14, styled and -33 or -43)
 	f.SelectButton:SetScript("OnClick", function() f:SetSelecting(not f.selecting) end)
 
-	-- "Todas": una casilla delante de "Rutas" y otra delante del nombre de la ruta (sus paradas)
-	f.AllRoutes = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-	f.AllRoutes:SetSize(20, 20)
-	f.AllRoutes:SetPoint("LEFT", f, "TOPLEFT", 17, -87)
-	f.AllRoutes:Hide()
-	f.AllStops = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-	f.AllStops:SetSize(20, 20)
-	f.AllStops:SetPoint("TOPLEFT", 225, -76)
-	f.AllStops:Hide()
-	for _, check in ipairs({ f.AllRoutes, f.AllStops }) do
-		check:SetScript("OnEnter", function(self)
+	-- "Marcar todo" / "Desmarcar todo", un enlace de texto en cada columna: en la de rutas,
+	-- entre "Rutas" y el +; en la de paradas, tras la flecha del menú de la ruta
+	f.AllRoutes = CreateFrame("Button", nil, f)
+	f.AllRoutes:SetPoint("RIGHT", f, "TOPLEFT", 184, -87)
+	f.AllStops = CreateFrame("Button", nil, f)
+	f.AllStops:SetPoint("LEFT", f.RouteMenu, "RIGHT", 8, 0)
+	for _, link in ipairs({ f.AllRoutes, f.AllStops }) do
+		link:SetHeight(18)
+		link:SetNormalFontObject("GameFontNormalSmall")
+		link:SetHighlightFontObject("GameFontHighlightSmall")
+		link:SetText(L.SELECT_ALL)
+		link:Hide()
+		-- Su texto cambia: el ancho, a la medida
+		function link:SetLinkText(text)
+			self:SetText(text)
+			self:SetWidth(math.ceil(self:GetFontString():GetStringWidth()) + 4)
+		end
+		link:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_TOP")
-			GameTooltip:SetText(L.SELECT_ALL_TIP)
+			GameTooltip:SetText(L.SELECT_ALL_TIP, 1, 1, 1, 1, true)
 			GameTooltip:Show()
 		end)
-		check:SetScript("OnLeave", GameTooltip_Hide)
+		link:SetScript("OnLeave", GameTooltip_Hide)
 	end
 
 	-- Arriba a la derecha, a la izquierda de "Terminar": borrar lo marcado, en rojo
@@ -4354,19 +4351,16 @@ local function CreateManager()
 		Confirm(text, L.ROUTE_DELETE_YES, function() f:DeleteSelected() end, self)
 	end)
 
-	-- Estado de las casillas "todas", el botón de borrar y el de entrar/salir
+	-- Texto de los enlaces "todo", el botón de borrar y el de entrar/salir
 	-- results: las rutas que se ven; stops: las paradas de la ruta que se ve
 	function f:RefreshSelection(results, stops)
 		local sel = self.selecting
 		self.SelectButton:SetText(sel and L.SELECT_DONE or L.SELECT_START)
-		self.AllRoutes:SetShown(sel)
-		self.AllStops:SetShown(sel and #stops > 0)
+		self.AllRoutes:SetShown(false)
+		self.AllStops:SetShown(false)
 		self.DeleteMarked:SetShown(sel)
 		-- El buscador se acorta para dejar sitio al botón de borrar
 		self.Search:SetWidth(sel and 300 or 360)
-		-- "Rutas" y el nombre de la ruta se apartan para dejar sitio a su casilla
-		routesTitle:SetPoint("LEFT", f, "TOPLEFT", sel and 40 or 24, -87)
-		self.RouteName:SetPoint("TOPLEFT", (sel and #stops > 0) and 248 or 230, -79)
 		if not sel then return end
 		-- Rutas visibles (sin la temporal)
 		local on, off = false, false
@@ -4375,7 +4369,10 @@ local function CreateManager()
 				if self.markedRoutes[res.route] then on = true else off = true end
 			end
 		end
-		SetTriState(self.AllRoutes, (on and off) and "some" or (on and "all" or "none"))
+		-- Solo si hay algo que marcar (no sale con solo la Ruta temporal). "Desmarcar
+		-- todo" solo con todo lo que se ve ya marcado
+		self.AllRoutes:SetShown(on or off)
+		self.AllRoutes:SetLinkText((on and not off) and L.SELECT_NONE or L.SELECT_ALL)
 		self.AllRoutes.visible = results
 		-- Paradas visibles: todas, o al buscar, las que coinciden
 		on, off = false, false
@@ -4387,7 +4384,8 @@ local function CreateManager()
 				if self.markedStops[st] then on = true else off = true end
 			end
 		end
-		SetTriState(self.AllStops, (on and off) and "some" or (on and "all" or "none"))
+		self.AllStops:SetShown(on or off) -- no con solo tu cadáver, ni sin coincidencias
+		self.AllStops:SetLinkText((on and not off) and L.SELECT_NONE or L.SELECT_ALL)
 		self.AllStops.visible = visible
 		local routes, stopCount = Marked(self)
 		local total = #routes + stopCount
