@@ -6151,6 +6151,7 @@ do
 		pcall(api.RegisterResultAction, "bridge-set-route", {
 			text = L.MAPSCOUT_SET_ROUTE,
 			order = 10,
+			icon = STOP_ICON, -- our pin on MapScout's cards (an older MapScout ignores it)
 			IsAvailable = IsPlace,
 			Run = function(result)
 				local mapID, x, y = PlaceOf(result)
