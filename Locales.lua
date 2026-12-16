@@ -279,6 +279,7 @@ local L = {
 	HELP_DEV = "For development: /bridge diag, /bridge debug, /bridge %s",
 	HELP_MAP = "On the map: Alt+click adds a stop, Alt+Shift+click goes only to that point.",
 	HELP_MAP_SHIFT = "On the map: Shift+click adds a stop, Ctrl+Shift+click goes only to that point.",
+	HELP_MAP_QUESTIE = "Ctrl+click on a Questie map icon adds it as a stop (again on the same icon removes it).",
 }
 
 -- Palabras de los comandos: siempre en inglés, en todos los idiomas.
@@ -553,6 +554,7 @@ if locale == "esES" or locale == "esMX" then
 	L.HELP_DEV = "Para desarrollo: /bridge diag, /bridge debug, /bridge %s"
 	L.HELP_MAP = "En el mapa: Alt+clic añade una parada, Alt+Mayús+clic va solo a ese punto."
 	L.HELP_MAP_SHIFT = "En el mapa: Mayús+clic añade una parada, Ctrl+Mayús+clic va solo a ese punto."
+	L.HELP_MAP_QUESTIE = "Ctrl+clic en un icono de Questie en el mapa lo añade como parada (otra vez en el mismo icono, lo quita)."
 
 end
 

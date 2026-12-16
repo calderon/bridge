@@ -6640,6 +6640,10 @@ do
 			for _, l in ipairs(lines) do Print("  /bridge " .. l[1] .. " - " .. l[2]) end
 			Print("  " .. L.HELP_DEV:format(W.copy))
 			Print(MapKey.Get() == "shift" and L.HELP_MAP_SHIFT or L.HELP_MAP)
+			-- Ctrl+clic en un icono de Questie lo manda a TomTom: llega a Bridge si el TomTom
+			-- de verdad no está activado (TomTomCompat.lua)
+			local isLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+			if isLoaded and isLoaded("Questie") and not isLoaded("TomTom") then Print(L.HELP_MAP_QUESTIE) end
 		end
 	end
 end
