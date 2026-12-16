@@ -173,9 +173,11 @@ Bridge works on its own, but it gets along with these addons:
       With the **GPS** button on (EasyFind GPS), just picking a place in MapScout's search (click, Enter or a recent search) does this, and EasyFind GPS starts guiding you there. Not for results at many places (veins, herbs, creatures in several zones, items) nor for your own Bridge stops.
     * **Add to route** ▸ one of your saved routes: the place is added as a stop at the end of that route, with the result's name.
     * On a vein or an herb (its row that groups every point): **Create farming route** makes a new saved route with every point, circular and sorted into a short circuit, named after the result and its zone, and chooses it on the map (a big one once it is sorted). Set route and Add to route are on each of its points instead.
-* **Questie**: right-click a quest in the tracker (or one of its objectives):
-  * **Set route**: leaves the nearest objective as the only stop of the Temporary route and chooses it on the map.
-  * **Add as stop**: adds the nearest objective at the end of the route chosen on the map.
+* **Questie**:
+  * Right-click a quest in the tracker (or one of its objectives):
+    * **Set route**: leaves the nearest objective as the only stop of the Temporary route and chooses it on the map.
+    * **Add as stop**: adds the nearest objective at the end of the route chosen on the map.
+  * **Ctrl+click on a Questie icon on the world map** (quest giver, objective…) adds it as a stop at the end of the route chosen on the map, with the icon's name; with the **GPS** button on, EasyFind GPS guides you there. Questie keeps only one point at a time: Ctrl+click on another icon replaces that stop, and Ctrl+click again on the same icon removes it. Only while TomTom is not enabled (see **TomTom** below).
 * **AzerothGPS**: it gets the route chosen on the map, and every change to it (or choosing another route) updates its route right away; it follows the roads, is drawn on the minimap and gives directions.
   * With AzerothGPS running, Bridge draws nothing on the minimap or in its windows: AzerothGPS already marks the stops. It is also the one that detects when you arrive.
   * ⚠️ **Limitation:** information only flows from Bridge to AzerothGPS. AzerothGPS does not let other addons read its route, so if you remove a stop from the AzerothGPS map, Bridge won't know. Always remove them from the world map or the Manage routes window.
@@ -384,9 +386,11 @@ Bridge funciona solo, pero se lleva bien con estos addons:
       Con el botón **GPS** activado (EasyFind GPS), basta con elegir un sitio en la búsqueda de MapScout (clic, Intro o una búsqueda reciente) para que pase esto, y EasyFind GPS empieza a guiarte allí. No con resultados en varios sitios (vetas, hierbas, criaturas en varias zonas, objetos) ni con tus propias paradas de Bridge.
     * **Añadir a ruta** ▸ una de tus rutas guardadas: el sitio se añade como parada al final de esa ruta, con el nombre del resultado.
     * En una veta o una hierba (su fila que agrupa todos los puntos): **Crear ruta de farmeo** crea una ruta guardada nueva con todos sus puntos, circular y ordenada en circuito corto, con el nombre del resultado y su zona, y la elige en el mapa (una grande, al terminar de ordenarse). Establecer ruta y Añadir a ruta están en cada uno de sus puntos.
-* **Questie**: haz clic derecho en una misión del rastreador (o en uno de sus objetivos):
-  * **Establecer ruta**: deja el objetivo más cercano como única parada de la Ruta temporal y la elige en el mapa.
-  * **Añadir como parada**: añade el objetivo más cercano al final de la ruta elegida en el mapa.
+* **Questie**:
+  * Haz clic derecho en una misión del rastreador (o en uno de sus objetivos):
+    * **Establecer ruta**: deja el objetivo más cercano como única parada de la Ruta temporal y la elige en el mapa.
+    * **Añadir como parada**: añade el objetivo más cercano al final de la ruta elegida en el mapa.
+  * **Ctrl+clic en un icono de Questie en el mapa del mundo** (quien da una misión, un objetivo…) lo añade como parada al final de la ruta elegida en el mapa, con el nombre del icono; con el botón **GPS** encendido, EasyFind GPS te guía hasta allí. Questie guarda un solo punto a la vez: Ctrl+clic en otro icono sustituye esa parada, y Ctrl+clic otra vez en el mismo icono la quita. Solo si TomTom no está activado (ver **TomTom** más abajo).
 * **AzerothGPS**: recibe la ruta elegida en el mapa, y cada cambio en ella (o elegir otra ruta) actualiza al momento su ruta, que va por carreteras, se dibuja en el minimapa y te da indicaciones.
   * Con AzerothGPS activo, Bridge no dibuja nada en el minimapa ni en sus ventanas: AzerothGPS ya marca las paradas. También es él quien detecta que has llegado.
   * ⚠️ **Limitación:** la información solo va de Bridge a AzerothGPS. AzerothGPS no deja que otros addons lean su ruta, así que si quitas una parada desde el mapa de AzerothGPS, Bridge no se entera. Quítalas siempre desde el mapa del mundo o desde la ventana Gestionar rutas.
