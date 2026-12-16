@@ -179,6 +179,7 @@ local L = {
 	NO_ROUTE = "None",
 	MAP_KEY_ALT = "Alt+click",
 	MAP_KEY_SHIFT = "Shift+click",
+	MAP_KEY_GAME_PIN = "Ctrl+click: the game's map pin becomes a stop",
 	MAP_KEY_EASYFIND = "EasyFind GPS is loaded and Alt+click on the map also starts its directions, so Bridge uses Shift instead: Shift+click adds or removes a stop, Shift+drag moves it, Shift+right-click opens its menu and Ctrl+Shift+click goes only there. You can change it in Bridge's menu (Settings » Keys).",
 	UNITS_YARDS = "Yards",
 	UNITS_METERS = "Meters",
@@ -458,6 +459,7 @@ if locale == "esES" or locale == "esMX" then
 	L.NO_ROUTE = "Ninguna"
 	L.MAP_KEY_ALT = "Alt+clic"
 	L.MAP_KEY_SHIFT = "Mayús+clic"
+	L.MAP_KEY_GAME_PIN = "Ctrl+clic: la chincheta del juego se vuelve parada"
 	L.MAP_KEY_EASYFIND = "EasyFind GPS está cargado y Alt+clic en el mapa también inicia su camino, así que Bridge usa Mayús: Mayús+clic añade o quita una parada, Mayús+arrastrar la mueve, Mayús+clic derecho abre su menú y Ctrl+Mayús+clic va solo ahí. Puedes cambiarlo en el menú de Bridge (Ajustes » Teclas)."
 	L.UNITS_YARDS = "Yardas"
 	L.UNITS_METERS = "Metros"

@@ -935,6 +935,48 @@ local function AddStop(mapID, x, y, name, exclusive, askName, opts)
 	end
 end
 
+-- La chincheta del juego (Ctrl+clic en el mapa) como parada de Bridge (#227), si el jugador
+-- lo activa en Ajustes » Teclas (DB.gamePinToStop, apagado por defecto). Muchos addons ponen
+-- esa chincheta desde su código (EasyFind, el "Compartir" de Bridge y de MapScout…): solo
+-- cuenta la que aparece con el mapa abierto y Ctrl pulsado sin la tecla de Bridge, que es
+-- el Ctrl+clic del jugador (EasyFind GPS espera a que se cierre el mapa para poner la suya).
+-- La parada va al final de la ruta elegida y la chincheta se quita: una sola marca.
+do
+	local ev = CreateFrame("Frame")
+	local lastAt = 0
+	pcall(ev.RegisterEvent, ev, "USER_WAYPOINT_UPDATED")
+	ev:SetScript("OnEvent", function()
+		if not (DB and DB.gamePinToStop) then return end
+		if not (WorldMapFrame and WorldMapFrame:IsShown() and MapKey.GameKeepsClick()) then return end
+		if not (C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() and C_Map.GetUserWaypoint) then return end
+		local wp = C_Map.GetUserWaypoint()
+		if not (wp and wp.uiMapID and wp.position) then return end
+		-- Un mismo clic puede avisar dos veces
+		local now = GetTime()
+		if now - lastAt < 0.3 then return end
+		lastAt = now
+		-- El nombre del icono pulsado, si su tooltip está a la vista (p. ej. "[18] Misión")
+		local name
+		if GameTooltip:IsShown() then
+			-- Solo si es de un icono del mapa (su dueño cuelga del mapa)
+			local f, onMap = GameTooltip:GetOwner(), false
+			for _ = 1, 10 do
+				if not f then break end
+				if f == WorldMapFrame.ScrollContainer then onMap = true break end
+				f = f.GetParent and f:GetParent()
+			end
+			local t = onMap and GameTooltipTextLeft1 and GameTooltipTextLeft1:GetText()
+			if t and t ~= "" then name = Plain(t):gsub("^%[%d+%]%s*", "") end
+		end
+		local mapID, x, y = wp.uiMapID, wp.position.x, wp.position.y
+		-- Al siguiente frame: no cambiar la chincheta dentro de su propio aviso
+		C_Timer.After(0, function()
+			if C_Map.ClearUserWaypoint then pcall(C_Map.ClearUserWaypoint) end
+			AddStop(mapID, x, y, name, false, true, { source = "Map pin" })
+		end)
+	end)
+end
+
 -- AzerothGPS no permite quitar una sola parada: borramos su ruta y le
 -- volvemos a mandar las que quedan.
 local rebuildPending = false
@@ -4859,6 +4901,11 @@ local function CreateMapButton()
 				{ text = L.MAP_KEY_SHIFT, check = true,
 					checked = function() return MapKey.Get() == "shift" end,
 					toggle = function() DB.mapKey = "shift" end },
+				-- Las dos de arriba son una u otra; esta va aparte
+				{ separator = true },
+				{ text = L.MAP_KEY_GAME_PIN, check = true,
+					checked = function() return DB.gamePinToStop == true end,
+					toggle = function() DB.gamePinToStop = not DB.gamePinToStop end },
 			} },
 			{ text = L.MENU_UNITS, sub = {
 				{ text = L.UNITS_YARDS, check = true,

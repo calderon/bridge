@@ -114,6 +114,7 @@ Bridge's menu:
 * **Share route** ▸ party, raid, battleground, guild or your target: shares the route chosen on the map, as **Share route** in Manage routes does.
 * **Settings** ▸
   * **Keys** ▸ **Alt+click** or **Shift+click** (see Usage). Alt by default; Shift if EasyFind GPS is loaded.
+    * **Ctrl+click: the game's map pin becomes a stop** (off by default): when you place the game's own map pin with Ctrl+click on the world map (also on one of the game's quest markers), Bridge adds it as a stop at the end of the route chosen on the map, with the icon's name if it has one, and removes the game's pin so there's only one mark. Pins other addons place are left alone.
   * **Units** ▸ **Yards** or **Meters**. Meters by default (yards if the game is in US English).
   * **Show compass** (off by default).
   * **Show notices** (on by default): the arrival banner, the chat line and the sound at each stop. Turn it off to reach stops silently: the route still advances.
@@ -327,6 +328,7 @@ El menú de Bridge:
 * **Compartir ruta** ▸ grupo, banda, campo de batalla, hermandad o tu objetivo: comparte la ruta elegida en el mapa, como **Compartir ruta** en Gestionar rutas.
 * **Ajustes** ▸
   * **Teclas** ▸ **Alt+clic** o **Mayús+clic** (ver Uso). De entrada, Alt; Mayús si EasyFind GPS está cargado.
+    * **Ctrl+clic: la chincheta del juego se vuelve parada** (apagado de entrada): cuando pones la chincheta del propio juego con Ctrl+clic en el mapa del mundo (también sobre una de las marcas de misión del juego), Bridge la añade como parada al final de la ruta elegida en el mapa, con el nombre del icono si lo tiene, y quita la chincheta del juego para que haya una sola marca. Las chinchetas que ponen otros addons no se tocan.
   * **Unidades** ▸ **Yardas** o **Metros**. De entrada, metros (yardas si el juego está en inglés de EE. UU.).
   * **Mostrar brújula** (desactivada de entrada).
   * **Mostrar avisos** (activado de entrada): el cartel de llegada, la línea en el chat y el sonido en cada parada. Desactívalo para llegar a las paradas sin avisos: la ruta sigue avanzando.
