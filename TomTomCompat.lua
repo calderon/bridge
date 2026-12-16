@@ -4,7 +4,8 @@ Bridge: imitación de TomTom
 Muchos addons (Questie, guías, buscadores de raros…) solo saben mandar puntos a
 TomTom. Si el TomTom de verdad NO está activado, Bridge crea la tabla global
 "TomTom" con las funciones que esos addons usan, y cada punto se convierte en una
-parada de Bridge (y, con AzerothGPS, en ruta).
+parada de Bridge. Si hay un GPS instalado, también entra en su ruta: AzerothGPS,
+o EasyFind GPS con "Guiar con EasyFind GPS" activado.
 
 Si TomTom está activado, este archivo no hace nada: el de verdad manda.
 Cualquier función de TomTom que no esté aquí existe, pero no hace nada (para que
@@ -94,8 +95,8 @@ function Shim:ClearAllWaypoints()
 	API.ClearStops()
 end
 
--- La flecha de TomTom no existe en Bridge (la ruta la guía AzerothGPS): estas
--- funciones se aceptan pero no hacen nada.
+-- La flecha de TomTom no existe en Bridge (la ruta la guía AzerothGPS o EasyFind
+-- GPS, si están instalados): estas funciones se aceptan pero no hacen nada.
 Shim.SetCrazyArrow = noop
 Shim.SetClosestWaypoint = noop
 Shim.ShowHideCrazyArrow = noop
