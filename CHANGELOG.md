@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.8.0](https://github.com/calderon/bridge/compare/v3.7.0...v3.8.0) (2026-12-16)
+
+
+### Features
+
+* turn the game's map pin into a Bridge stop with Ctrl+click ([8261920](https://github.com/calderon/bridge/commit/8261920ea9080a41311c12abbe5dcde67efd5ae4)), refs [#227](https://github.com/calderon/bridge/issues/227)
+
 ## [3.7.0](https://github.com/calderon/bridge/compare/v3.6.0...v3.7.0) (2026-12-16)
 
 
