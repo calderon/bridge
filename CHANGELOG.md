@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.7.0](https://github.com/calderon/bridge/compare/v3.6.0...v3.7.0) (2026-12-16)
+
+
+### Features
+
+* show Bridge's pin on MapScout's cards for "Set route" ([6102d1c](https://github.com/calderon/bridge/commit/6102d1c7726a2539e9ed222e94fddc4279dee861)), refs [#220](https://github.com/calderon/bridge/issues/220)
+
 ## [3.6.0](https://github.com/calderon/bridge/compare/v3.5.0...v3.6.0) (2026-12-13)
 
 
