@@ -2854,9 +2854,40 @@ function BridgePinMixin:ApplyCurrentScale()
 	local view = map.ScrollContainer or map
 	local width = view:GetWidth() or REFERENCE_WIDTH
 	local factor = math.min(1, math.max(0.4, width / REFERENCE_WIDTH))
-	self:SetScale(factor * (DB and DB.pinScale or 1) / canvasScale)
+	-- El marcador cuelga de su capa (AcquireBridgePin), no del lienzo que hace zoom: su
+	-- escala se mide contra la de la vista del mapa, sea cual sea su padre
+	local parent = self:GetParent()
+	local parentScale = parent and parent:GetEffectiveScale() or 0
+	if parentScale > 0 and parent ~= map:GetCanvas() then
+		self:SetScale(factor * (DB and DB.pinScale or 1) * view:GetEffectiveScale() / parentScale)
+	else
+		self:SetScale(factor * (DB and DB.pinScale or 1) / canvasScale)
+	end
 	self:ApplyCurrentPosition()
 	self:ApplyFrameLevel()
+end
+
+-- Sobre su punto del lienzo, aunque no cuelgue de él. La posición del juego
+-- (MapCanvasPinMixin:SetPosition) no sirve: vuelve a colgar el marcador del lienzo.
+function BridgePinMixin:SetPosition(x, y)
+	self.normalizedX, self.normalizedY = x, y
+	self:ApplyCurrentPosition()
+end
+
+function BridgePinMixin:GetPosition()
+	return self.normalizedX, self.normalizedY
+end
+
+function BridgePinMixin:ApplyCurrentPosition()
+	local map = self:GetMap()
+	local canvas = map and map.GetCanvas and map:GetCanvas()
+	local x, y = self.normalizedX, self.normalizedY
+	if not (canvas and x and y) then return end
+	local own = self:GetEffectiveScale()
+	if not own or own <= 0 then return end
+	local k = canvas:GetEffectiveScale() / own -- de puntos del lienzo a puntos del marcador
+	self:ClearAllPoints()
+	self:SetPoint("CENTER", canvas, "TOPLEFT", x * canvas:GetWidth() * k, -y * canvas:GetHeight() * k)
 end
 
 -- Por encima del resto de iconos del mapa
@@ -3034,12 +3065,29 @@ local activePins = {}   -- [mapa] = { marcadores visibles }
 local freePins = {}
 
 local function AcquireBridgePin(map)
+	-- Los marcadores van en una capa propia junto al lienzo, no dentro de él: el juego
+	-- dibuja el lienzo entero de una vez, y lo que otros addons ponen a su lado (los
+	-- iconos de OpenMap) quedaba encima de todo lo de dentro, con cualquier nivel o capa
+	-- (#236). La capa recorta lo que sale de la vista, como hace el lienzo.
 	local canvas = map:GetCanvas()
+	local layer = map.BridgePinLayer
+	if not layer then
+		local view = map.ScrollContainer
+		if view then
+			layer = CreateFrame("Frame", nil, view)
+			layer:SetAllPoints(view)
+			if layer.SetClipsChildren then layer:SetClipsChildren(true) end
+			layer:SetFrameLevel(8000) -- (los marcadores van de 9000 en adelante: ApplyFrameLevel)
+		else
+			layer = canvas
+		end
+		map.BridgePinLayer = layer
+	end
 	local pin = table.remove(freePins)
 	if pin then
-		pin:SetParent(canvas)
+		pin:SetParent(layer)
 	else
-		pin = CreateFrame("Frame", nil, canvas, "BridgePinTemplate") -- Pins.xml
+		pin = CreateFrame("Frame", nil, layer, "BridgePinTemplate") -- Pins.xml
 		pin:SetScript("OnEnter", pin.OnMouseEnter)
 		pin:SetScript("OnLeave", pin.OnMouseLeave)
 		pin:SetScript("OnMouseDown", pin.OnMouseDown)
