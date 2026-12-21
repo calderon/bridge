@@ -4751,7 +4751,10 @@ local function CreateMapButton()
 	-- selector de ruta. Se mueve entera con Mayús+arrastrar.
 	local bar = CreateFrame("Frame", "BridgeMapBar", WorldMapFrame)
 	bar:SetSize(24 + 4 + 170, 24)
-	bar:SetFrameLevel(parent:GetFrameLevel() + 500)
+	-- Por encima de todo lo del mapa: otros addons ponen sus iconos y textos casi en el
+	-- tope de niveles (OpenMap llega a 9950) y tapaban la barra. Se repite al abrir el mapa.
+	bar.Lift = function() bar:SetFrameLevel(9995) end
+	bar.Lift()
 	bar:SetMovable(true)
 	bar:SetClampedToScreen(true)
 
@@ -4885,6 +4888,7 @@ local function CreateMapButton()
 	button:Place()
 	gps:Refresh()
 	WorldMapFrame:HookScript("OnShow", function()
+		bar.Lift()
 		button:Place()
 		selector:Refresh()
 		gps:Refresh()
