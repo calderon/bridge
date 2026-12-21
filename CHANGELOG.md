@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.8.2](https://github.com/calderon/bridge/compare/v3.8.1...v3.8.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* keep stop pins above other addons' map icons ([564ed7a](https://github.com/calderon/bridge/commit/564ed7a9c84bd12dfda320a8221379870b0690bf)), refs [#236](https://github.com/calderon/bridge/issues/236)
+
 ## [3.8.1](https://github.com/calderon/bridge/compare/v3.8.0...v3.8.1) (2026-12-21)
 
 
