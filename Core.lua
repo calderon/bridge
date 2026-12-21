@@ -3253,7 +3253,9 @@ local function HookFrame(f, wrapClick)
 		-- OnMouseUp: Leatrix Maps cambia ahí al mapa de la mazmorra.
 		local questie = f.GlowUpdate and f.glowTexture and f.overlayTexture
 		if (questie or wrapClick) and f.GetScript and not (f.IsProtected and f:IsProtected()) then
-			local scripts = wrapClick and { "OnClick", "PostClick", "OnMouseUp" } or { "OnClick" }
+			-- (OnMouseDown también: en los iconos de OpenMap empieza a arrastrar el mapa, y
+			-- sin su OnMouseUp el mapa se quedaba pegado al ratón)
+			local scripts = wrapClick and { "OnClick", "PostClick", "OnMouseDown", "OnMouseUp" } or { "OnClick" }
 			for _, script in ipairs(scripts) do
 				local orig = f:GetScript(script)
 				if orig then
@@ -3371,6 +3373,34 @@ local function AttachToMap(map)
 		C_Timer.After(0, function() pending = false; HookPins(map) end)
 	end)
 	HookPins(map)
+
+	-- Iconos de otros addons fuera del canvas del mapa: OpenMap pone los suyos (vuelos,
+	-- mazmorras...) en una capa propia por encima, y HookPins no los ve. Con la tecla del
+	-- mapa pulsada, se engancha el icono que hay bajo el ratón antes de hacer clic. (Hijo
+	-- del mapa: solo se ejecuta con el mapa abierto.)
+	local sc = map.ScrollContainer
+	if sc then
+		local watcher, wait = CreateFrame("Frame", nil, map), 0
+		watcher:SetScript("OnUpdate", function(_, elapsed)
+			wait = wait - elapsed
+			if wait > 0 or not WantsStop() then return end
+			wait = 0.1
+			local foci = GetMouseFoci and GetMouseFoci()
+			local f = (foci and foci[1]) or (GetMouseFocus and GetMouseFocus())
+			if not f or f == sc or f == sc.Child or hookedFrames[f] then return end
+			if map.GetCanvas and f == map:GetCanvas() then return end
+			-- Solo lo que está sobre el mapa
+			local p, onMap = f, false
+			for _ = 1, 8 do
+				p = p.GetParent and p:GetParent()
+				if not p then break end
+				if p == sc then onMap = true break end
+			end
+			if not onMap then return end
+			-- Los pines del juego ya los frena AddGlobalPinMouseActionHandler
+			if OwningPin(f) then HookFrame(f) else HookFrame(f, true) end
+		end)
+	end
 end
 
 ---------------------------------------------------------------------------
