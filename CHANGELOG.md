@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.8.1](https://github.com/calderon/bridge/compare/v3.8.0...v3.8.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* add a stop with the map key on other addons' own map icons ([773bf08](https://github.com/calderon/bridge/commit/773bf085982b4da8b545699bf1ea1a739c49eef9)), refs [#234](https://github.com/calderon/bridge/issues/234)
+* keep the map bar above other addons' map icons ([f5184e8](https://github.com/calderon/bridge/commit/f5184e8eeedad5bed86a9f2a1ad1e9a56ebee544)), refs [#231](https://github.com/calderon/bridge/issues/231)
+
 ## [3.8.0](https://github.com/calderon/bridge/compare/v3.7.0...v3.8.0) (2026-12-16)
 
 
