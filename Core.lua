@@ -2878,6 +2878,22 @@ function BridgePinMixin:GetPosition()
 	return self.normalizedX, self.normalizedY
 end
 
+-- Punto del mapa bajo el ratón, con la misma cuenta que ApplyCurrentPosition (el tamaño
+-- real del lienzo). GetNormalizedCursorPosition usa el zoom que el juego cree que tiene
+-- el mapa: OpenMap escala el lienzo por su cuenta y la parada caía desplazada.
+function BridgePinMixin.CursorOnMap(map)
+	local canvas = map and map.GetCanvas and map:GetCanvas()
+	local left, top = canvas and canvas:GetLeft(), canvas and canvas:GetTop()
+	local w, h = canvas and canvas:GetWidth(), canvas and canvas:GetHeight()
+	local s = canvas and canvas:GetEffectiveScale()
+	if not (left and top and w and h and s and w > 0 and h > 0 and s > 0) then
+		if map and map.GetNormalizedCursorPosition then return map:GetNormalizedCursorPosition() end
+		return
+	end
+	local cx, cy = GetCursorPosition()
+	return (cx / s - left) / w, (top - cy / s) / h
+end
+
 function BridgePinMixin:ApplyCurrentPosition()
 	local map = self:GetMap()
 	local canvas = map and map.GetCanvas and map:GetCanvas()
@@ -2938,7 +2954,7 @@ function BridgePinMixin:OnDragUpdate()
 		GameTooltip:Hide()
 		self:SetAlpha(0.7)
 	end
-	local nx, ny = self:GetMap():GetNormalizedCursorPosition()
+	local nx, ny = BridgePinMixin.CursorOnMap(self:GetMap())
 	if nx then
 		self.dragX = math.min(math.max(nx, 0), 1)
 		self.dragY = math.min(math.max(ny, 0), 1)
@@ -3169,7 +3185,7 @@ local function CanvasClick(canvas, button)
 	if button ~= "LeftButton" or MapKey.GameKeepsClick() or not WantsStop() then
 		return false -- Ctrl+clic se deja para el pin de Blizzard
 	end
-	local x, y = canvas:GetNormalizedCursorPosition()
+	local x, y = BridgePinMixin.CursorOnMap(canvas)
 	local near = StopUnderCursor(canvas, x, y)
 	if near then
 		RemoveStop(near)
@@ -3253,7 +3269,7 @@ local function PinMouseUp(frame, button)
 	if not (map and map.GetNormalizedCursorPosition and map.GetMapID) then return end
 	-- La parada va donde está el ratón (encima del icono). Si el pin tiene una posición
 	-- que coincide con el ratón, usamos la del pin para clavarla exacta.
-	local cx, cy = map:GetNormalizedCursorPosition()
+	local cx, cy = BridgePinMixin.CursorOnMap(map)
 	if not cx then return end
 	-- Si debajo del ratón hay un pin de Bridge, el clic es para quitarlo, no para añadir
 	local mine = StopUnderCursor(map, cx, cy)
