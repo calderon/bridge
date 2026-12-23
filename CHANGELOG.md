@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.8.3](https://github.com/calderon/bridge/compare/v3.8.2...v3.8.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* keep the map menus readable above the map ([58a343d](https://github.com/calderon/bridge/commit/58a343d596aac0633e80efcd6779a516dbf96298)), refs [#239](https://github.com/calderon/bridge/issues/239)
+
 ## [3.8.2](https://github.com/calderon/bridge/compare/v3.8.1...v3.8.2) (2026-12-21)
 
 
