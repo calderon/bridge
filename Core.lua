@@ -3482,13 +3482,31 @@ local function TrackMenu(menu)
 end
 
 -- anchor: función que coloca el menú (por defecto, bajo el botón y alineado a la derecha)
--- onTop: true si se abre desde una ventana de Bridge (Gestionar rutas): esas ventanas están
--- en la capa más alta y el menú (y sus submenús) quedaría debajo; se sube a la capa de
--- los tooltips cada vez que el juego monta un nivel del menú.
-local function RaiseMenuOf(frame)
-	local top = frame
-	while top:GetParent() and top:GetParent() ~= UIParent do top = top:GetParent() end
-	if top.SetFrameStrata then top:SetFrameStrata("TOOLTIP") end
+-- onTop: true si se abre desde una ventana de Bridge (Gestionar rutas), que está en la capa
+-- más alta, o desde el mapa, donde otros addons suben sus iconos por encima de la capa del
+-- mapa: el menú (y sus submenús) quedaría debajo. Se sube a la capa de los tooltips cada vez
+-- que el juego monta un nivel del menú.
+-- Además, el juego abre el menú unos niveles por encima de su botón, y los botones del mapa
+-- están casi en el tope (9995): el menú y sus opciones quedaban todos en 10000, el máximo, y
+-- el fondo se pintaba encima del texto (menú apagado). Se baja a un nivel normal dentro de la
+-- capa de los tooltips, cada marco un nivel por encima de su padre.
+local RaiseMenuOf
+do
+	local function Relevel(f, level)
+		f:SetFrameLevel(level)
+		for _, child in ipairs({ f:GetChildren() }) do Relevel(child, level + 1) end
+	end
+	RaiseMenuOf = function(frame, level)
+		local top = frame
+		while top:GetParent() and top:GetParent() ~= UIParent do top = top:GetParent() end
+		if top.SetFrameStrata then top:SetFrameStrata("TOOLTIP") end
+		if not top.SetFrameLevel then return end
+		if level then
+			Relevel(top, level)
+		elseif top:GetFrameLevel() >= 9000 then
+			Relevel(top, 2000) -- (un submenú: por encima del menú, que va en 1000)
+		end
+	end
 end
 
 local function ShowMenu(owner, items, anchor, onTop)
@@ -3496,25 +3514,27 @@ local function ShowMenu(owner, items, anchor, onTop)
 		local menu = MenuUtil.CreateContextMenu(owner, function(_, root)
 			local function build(desc, list)
 				for _, it in ipairs(list) do
+					local e
 					if it.separator then
 						if desc.CreateDivider then desc:CreateDivider() end
 					elseif it.title then
-						desc:CreateTitle(it.text)
+						e = desc:CreateTitle(it.text)
 					elseif it.check then
-						desc:CreateCheckbox(it.text, it.checked, it.toggle)
+						e = desc:CreateCheckbox(it.text, it.checked, it.toggle)
 					elseif it.radio then
 						-- Una opción de varias: al elegirla se cierra el menú
-						desc:CreateRadio(it.text, it.checked, function()
+						e = desc:CreateRadio(it.text, it.checked, function()
 							it.toggle()
 							return MenuResponse and MenuResponse.Close
 						end)
 					else
 						-- En los submenús, el menú moderno pega el texto al borde: le damos margen
-						local b = desc:CreateButton((desc ~= root and "  " or "") .. it.text, it.func)
-						if onTop and b.AddInitializer then b:AddInitializer(function(frame) RaiseMenuOf(frame) end) end
-						if it.sub then build(b, it.sub) end
-						if it.disabled and b.SetEnabled then b:SetEnabled(false) end
+						e = desc:CreateButton((desc ~= root and "  " or "") .. it.text, it.func)
+						if it.sub then build(e, it.sub) end
+						if it.disabled and e.SetEnabled then e:SetEnabled(false) end
 					end
+					-- (en cualquier elemento: un submenú solo de casillas, como Ajustes, también sube)
+					if onTop and e and e.AddInitializer then e:AddInitializer(function(frame) RaiseMenuOf(frame) end) end
 				end
 			end
 			build(root, items)
@@ -3524,7 +3544,7 @@ local function ShowMenu(owner, items, anchor, onTop)
 			menu:ClearAllPoints()
 			if anchor then anchor(menu) else menu:SetPoint("TOPRIGHT", owner, "BOTTOMRIGHT", 0, -2) end
 		end
-		if onTop and menu and menu.SetFrameStrata then menu:SetFrameStrata("TOOLTIP") end
+		if onTop and menu and menu.SetFrameStrata then RaiseMenuOf(menu, 1000) end
 		TrackMenu(menu)
 		return
 	end
@@ -3589,7 +3609,7 @@ OpenStopMenu = function(pin)
 				if st == s then RemoveStop(i) return end
 			end
 		end },
-	}, function(menu) menu:SetPoint("TOPLEFT", pin, "TOPRIGHT", 2, 0) end)
+	}, function(menu) menu:SetPoint("TOPLEFT", pin, "TOPRIGHT", 2, 0) end, true)
 end
 
 ---------------------------------------------------------------------------
@@ -4805,7 +4825,7 @@ local function CreateRouteSelector(bar)
 			})
 		end
 		-- Abajo del mapa: el menú se abre hacia arriba
-		ShowMenu(self, items, function(menu) menu:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 2) end)
+		ShowMenu(self, items, function(menu) menu:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 2) end, true)
 	end)
 	sel:SetScript("OnEnter", function(self)
 		if openMenu and openMenu:IsShown() then return end
@@ -5031,7 +5051,7 @@ local function CreateMapButton()
 			{ text = L.ROUTE_SHARE, disabled = not hasStops, sub = hasStops and ShareChannels(chosen, ShareRoute) or nil },
 			{ text = L.MENU_SETTINGS, sub = settings },
 		}
-		ShowMenu(self, items, function(menu) menu:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 2) end) -- hacia arriba
+		ShowMenu(self, items, function(menu) menu:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 2) end, true) -- hacia arriba
 	end)
 	button:SetScript("OnEnter", function(self)
 		-- Con el menú abierto no hace falta: ocuparía el mismo sitio
