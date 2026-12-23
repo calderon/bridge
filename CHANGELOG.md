@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.8.4](https://github.com/calderon/bridge/compare/v3.8.3...v3.8.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* put stops under the cursor on a zoomed-in map ([ba7fa39](https://github.com/calderon/bridge/commit/ba7fa39e55fb366c740c422d3111c72dabb4215d)), refs [#242](https://github.com/calderon/bridge/issues/242)
+
 ## [3.8.3](https://github.com/calderon/bridge/compare/v3.8.2...v3.8.3) (2026-12-23)
 
 
