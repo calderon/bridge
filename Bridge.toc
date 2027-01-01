@@ -9,6 +9,8 @@
 ## Version: 3.8.4
 # x-release-please-end
 ## Category: Map
+## Category-esES: Mapa
+## Category-esMX: Mapa
 ## X-Curse-Project-ID: 1826744
 ## OptionalDeps: AzerothGPS, EasyFind, EasyFind_GPS, GatherMate2, Leatrix_Maps, MapScout, Questie, TomTom
 ## SavedVariables: BridgeSharedDB
