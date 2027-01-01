@@ -46,6 +46,8 @@ local L = {
 	CLEAR_STOPS_ONE = "Its stop will be removed (your corpse stays).",
 	CLEAR_YES = "Empty",
 	MENU_ASK_NAME = "Ask for a name when adding",
+	MENU_NEW_VERSION = "Tell me about new versions",
+	VERSION_NEW = "a new version is out (%s). Update it from the CurseForge app.",
 	MENU_MANAGE = "Manage routes…",
 	MANAGER_TITLE = "Manage routes",
 	MANAGER_ROUTES = "Routes",
@@ -277,7 +279,7 @@ local L = {
 	HELP_BUTTON = "show/hide the Bridge map button",
 	HELP_BUTTON_RESET = "put the button back in place",
 	HELP_VERSION = "show the installed version",
-	HELP_DEV = "For development: /bridge diag, /bridge debug, /bridge %s",
+	HELP_DEV = "For development: /bridge diag, /bridge debug, /bridge newversion, /bridge %s",
 	HELP_MAP = "On the map: Alt+click adds a stop, Alt+Shift+click goes only to that point.",
 	HELP_MAP_SHIFT = "On the map: Shift+click adds a stop, Ctrl+Shift+click goes only to that point.",
 	HELP_MAP_QUESTIE = "Ctrl+click on a Questie map icon adds it as a stop (again on the same icon removes it).",
@@ -286,7 +288,7 @@ local L = {
 -- Palabras de los comandos: siempre en inglés, en todos los idiomas.
 local W = {
 	clear = "clear", markers = "markers", size = "size", button = "button", reset = "reset",
-	version = "version", copy = "copy", manage = "manage", import = "import",
+	version = "version", copy = "copy", manage = "manage", import = "import", newversion = "newversion",
 	route = "route", list = "list", select = "select", load = "load", new = "new", restart = "restart",
 }
 
@@ -328,6 +330,8 @@ if locale == "esES" or locale == "esMX" then
 	L.CLEAR_STOPS_ONE = "Se quitará su parada (tu cadáver se queda)."
 	L.CLEAR_YES = "Vaciar"
 	L.MENU_ASK_NAME = "Pedir nombre al añadir"
+	L.MENU_NEW_VERSION = "Avisarme de versiones nuevas"
+	L.VERSION_NEW = "hay una versión nueva (%s). Actualízalo desde la aplicación de CurseForge."
 	L.MENU_MANAGE = "Gestionar rutas…"
 	L.MANAGER_TITLE = "Gestionar rutas"
 	L.MANAGER_ROUTES = "Rutas"
@@ -553,7 +557,7 @@ if locale == "esES" or locale == "esMX" then
 	L.HELP_BUTTON = "mostrar/ocultar el botón Bridge del mapa"
 	L.HELP_BUTTON_RESET = "devolver el botón a su sitio"
 	L.HELP_VERSION = "ver la versión instalada"
-	L.HELP_DEV = "Para desarrollo: /bridge diag, /bridge debug, /bridge %s"
+	L.HELP_DEV = "Para desarrollo: /bridge diag, /bridge debug, /bridge newversion, /bridge %s"
 	L.HELP_MAP = "En el mapa: Alt+clic añade una parada, Alt+Mayús+clic va solo a ese punto."
 	L.HELP_MAP_SHIFT = "En el mapa: Mayús+clic añade una parada, Ctrl+Mayús+clic va solo a ese punto."
 	L.HELP_MAP_QUESTIE = "Ctrl+clic en un icono de Questie en el mapa lo añade como parada (otra vez en el mismo icono, lo quita)."

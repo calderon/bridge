@@ -119,6 +119,7 @@ Bridge's menu:
   * **Show compass** (off by default).
   * **Show notices** (on by default): the arrival banner, the chat line and the sound at each stop. Turn it off to reach stops silently: the route still advances.
   * **Ask for a name when adding** (on by default). The box also has an optional **Description** field (Tab to move to it); the description shows in the stop's tooltip on the map and the minimap. You can add or change it later with **Edit name and description**.
+  * **Tell me about new versions** (on by default): a line in the chat when another player in your group or guild has a newer Bridge. `/bridge newversion` shows what it looks like.
 
 To move these buttons: **Shift + drag** any of them (`/bridge button reset` puts them back).
 
@@ -333,6 +334,7 @@ El menú de Bridge:
   * **Mostrar brújula** (desactivada de entrada).
   * **Mostrar avisos** (activado de entrada): el cartel de llegada, la línea en el chat y el sonido en cada parada. Desactívalo para llegar a las paradas sin avisos: la ruta sigue avanzando.
   * **Pedir nombre al añadir** (activado de entrada). La caja tiene además un campo opcional de **Descripción** (Tab para pasar a él); la descripción sale en el tooltip de la parada en el mapa y el minimapa. Puedes añadirla o cambiarla después con **Editar nombre y descripción**.
+  * **Avisarme de versiones nuevas** (activado de entrada): una línea en el chat cuando otro jugador de tu grupo o hermandad tiene un Bridge más nuevo. `/bridge newversion` enseña cómo es.
 
 Para mover estos botones: **Mayús + arrastrar** cualquiera de ellos (`/bridge button reset` los devuelve a su sitio).
 
