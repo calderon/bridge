@@ -16,5 +16,6 @@
 
 Locales.lua
 Core.lua
+Versions.lua
 TomTomCompat.lua
 Pins.xml

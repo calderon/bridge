@@ -22,6 +22,7 @@ local L, W = ns.L, ns.W -- textos en el idioma del juego y palabras de los coman
 -- La versión va aquí (y no solo en el .toc) porque el juego no relee el .toc con /reload.
 -- No cambiarla a mano: release-please la actualiza aquí y en Bridge.toc en cada versión.
 local VERSION = "3.8.4" -- x-release-please-version
+ns.VERSION = VERSION -- (Versions.lua: el aviso de versión nueva, #246)
 local PIN_TEXTURE = "Interface\\AddOns\\Bridge\\Media\\pin"
 local PIN_TEXTURE_HOVER = "Interface\\AddOns\\Bridge\\Media\\pin_hover"
 
@@ -361,6 +362,7 @@ local function Print(msg)
 	if #recentLines > 300 then table.remove(recentLines, 1) end
 	if captureBuf then table.insert(captureBuf, line) end
 end
+ns.Print = Print -- (Versions.lua)
 
 ---------------------------------------------------------------------------
 -- Identificadores y avisos (para la API pública, BridgeAPI)
@@ -5054,6 +5056,11 @@ local function CreateMapButton()
 			checked = function() return DB.askName ~= false end,
 			toggle = function() DB.askName = DB.askName == false end,
 		})
+		table.insert(settings, {
+			text = L.MENU_NEW_VERSION, check = true,
+			checked = function() return DB.newVersionNotice ~= false end,
+			toggle = function() DB.newVersionNotice = DB.newVersionNotice == false end,
+		})
 		-- Compartir la ruta elegida en el mapa (como en Gestionar rutas), si tiene paradas
 		local chosen = ChosenRoute()
 		local hasStops = false
@@ -6634,7 +6641,7 @@ do
 	local ALIASES = {
 		clear = "clear", markers = "markers", size = "size", button = "button",
 		version = "version", diag = "diag", debug = "debug", copy = "copy", manage = "manage",
-		import = "import", route = "route",
+		import = "import", route = "route", newversion = "newversion",
 	}
 
 	-- /bridge route …: buscar una ruta guardada por su nombre (sin distinguir mayúsculas).
@@ -6738,6 +6745,8 @@ do
 			ShowImport(nil) -- a la ruta elegida en el mapa
 		elseif cmd == "version" then
 			Print(L.VERSION:format(VERSION))
+		elseif cmd == "newversion" then
+			if ns.Versions then ns.Versions.Test(arg) end
 		elseif cmd == "size" then
 			local n = tonumber(arg)
 			if n and n >= 30 and n <= 200 then
