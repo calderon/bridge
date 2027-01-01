@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.9.0](https://github.com/calderon/bridge/compare/v3.8.4...v3.9.0) (2027-01-01)
+
+
+### Features
+
+* show Bridge under "Mapa" in the Spanish addon list ([01db790](https://github.com/calderon/bridge/commit/01db790919dc9da78b21bdb1cbff08ef522befdb)), refs [#245](https://github.com/calderon/bridge/issues/245)
+* tell the player when a new version is out ([fcc5d02](https://github.com/calderon/bridge/commit/fcc5d0257328356e0476928e629db3937a98a422)), refs [#246](https://github.com/calderon/bridge/issues/246)
+
 ## [3.8.4](https://github.com/calderon/bridge/compare/v3.8.3...v3.8.4) (2026-12-23)
 
 

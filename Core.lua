@@ -21,7 +21,7 @@ local L, W = ns.L, ns.W -- textos en el idioma del juego y palabras de los coman
 
 -- La versión va aquí (y no solo en el .toc) porque el juego no relee el .toc con /reload.
 -- No cambiarla a mano: release-please la actualiza aquí y en Bridge.toc en cada versión.
-local VERSION = "3.8.4" -- x-release-please-version
+local VERSION = "3.9.0" -- x-release-please-version
 ns.VERSION = VERSION -- (Versions.lua: el aviso de versión nueva, #246)
 local PIN_TEXTURE = "Interface\\AddOns\\Bridge\\Media\\pin"
 local PIN_TEXTURE_HOVER = "Interface\\AddOns\\Bridge\\Media\\pin_hover"
